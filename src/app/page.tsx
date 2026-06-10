@@ -4,6 +4,7 @@ import React, { useRef, useState, useCallback } from "react";
 import Link from "next/link";
 import { useAuthStore } from "../store/authStore";
 import useVerse from "@/hooks/useVerse";
+import PageBackground from "@/components/PageBackground";
 
 const HomePage: React.FC = () => {
   const { isAuthenticated } = useAuthStore();
@@ -69,20 +70,7 @@ const HomePage: React.FC = () => {
 
   return (
     <div className="relative min-h-screen flex flex-col overflow-hidden text-[#2d2a26]">
-      {/* Background Image */}
-      <div
-        className="absolute inset-0 -z-20 bg-cover bg-center"
-        style={{ backgroundImage: "url('/images/parchment-bg.png')" }}
-      ></div>
-
-      {/* Transparent parchment overlay */}
-      <div className="absolute inset-0 -z-10 bg-[#f9f5e7]/85"></div>
-
-      {/* Sacred Glow */}
-      <div className="absolute inset-0 -z-0">
-        <div className="absolute top-1/4 left-1/3 w-[30vw] h-[30vw] rounded-full bg-[#d4af37]/25 blur-[120px]"></div>
-        <div className="absolute bottom-1/4 right-1/3 w-[35vw] h-[35vw] rounded-full bg-[#a4161a]/25 blur-[150px]"></div>
-      </div>
+      <PageBackground />
 
       {/* Hero Section: two-column layout */}
       <main className="relative z-10 w-full max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-12 px-6 sm:px-10 lg:px-16 py-20 items-center">

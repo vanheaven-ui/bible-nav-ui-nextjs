@@ -86,10 +86,16 @@ export async function PATCH(req: NextRequest, context: Context) {
   const userId = session.user.id;
 
   try {
-    const data = await req.json(); // fields to update
+    const body = await req.json();
+    const { verseText } = body;
+
+    if (!verseText || typeof verseText !== "string" || verseText.length > 2000) {
+      return NextResponse.json({ error: "Invalid verseText" }, { status: 400 });
+    }
+
     const updated = await prisma.favorite.updateMany({
       where: { id, userId },
-      data,
+      data: { verseText },
     });
 
     if (updated.count === 0) {

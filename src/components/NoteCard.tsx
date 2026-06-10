@@ -1,21 +1,16 @@
-import Spinner from "./Spinner";
 import { Descendant } from "slate";
+import Spinner from "./Spinner";
 import { Note } from "@/lib/backendApi";
 import { formatRelativeTime } from "@/lib/formatDate";
+import { getPlainText } from "@/lib/slateUtils";
 
 interface NoteCardProps {
   note: Note;
-  getPlainText: (content: Descendant[]) => string;
-  onDelete: (id: number) => void;
+  onDelete: (id: string) => void;
   deleteLoading?: boolean;
 }
 
-const NoteCard: React.FC<NoteCardProps> = ({
-  note,
-  getPlainText,
-  onDelete,
-  deleteLoading,
-}) => {
+const NoteCard: React.FC<NoteCardProps> = ({ note, onDelete, deleteLoading }) => {
   return (
     <div className="p-3 border rounded-lg bg-white shadow-sm flex justify-between items-start">
       <div>
@@ -31,6 +26,7 @@ const NoteCard: React.FC<NoteCardProps> = ({
         onClick={() => onDelete(note.id)}
         className="ml-2 text-red-500"
         disabled={deleteLoading}
+        aria-label="Delete note"
       >
         {deleteLoading ? <Spinner size={4} /> : "Delete"}
       </button>

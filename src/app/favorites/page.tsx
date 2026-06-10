@@ -6,9 +6,10 @@ import { useSession } from "next-auth/react";
 import { getFavoriteVerses, deleteFavoriteVerse } from "@/lib/backendApi";
 import Link from "next/link";
 import { XCircle, Loader2 } from "lucide-react";
+import PageBackground from "@/components/PageBackground";
 
 interface FavoriteVerse {
-  id: number;
+  id: string;
   book: string;
   chapter: number;
   verseNumber: number;
@@ -29,7 +30,7 @@ const FavoritesPage: React.FC = () => {
   const [favorites, setFavorites] = useState<FavoriteVerse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [deleteLoadingId, setDeleteLoadingId] = useState<number | null>(null);
+  const [deleteLoadingId, setDeleteLoadingId] = useState<string | null>(null);
 
   // Redirect unauthenticated users
   useEffect(() => {
@@ -59,7 +60,7 @@ const FavoritesPage: React.FC = () => {
     fetchFavorites();
   }, [session]);
 
-  const handleDelete = async (id: number) => {
+  const handleDelete = async (id: string) => {
     setDeleteLoadingId(id);
     setError(null);
     try {
@@ -82,16 +83,7 @@ const FavoritesPage: React.FC = () => {
 
   return (
     <div className="relative min-h-screen flex flex-col overflow-hidden text-[#2d2a26]">
-      {/* Background layers */}
-      <div
-        className="absolute inset-0 -z-20 bg-cover bg-center"
-        style={{ backgroundImage: "url('/images/parchment-bg.png')" }}
-      />
-      <div className="absolute inset-0 -z-10 bg-[#f9f5e7]/85" />
-      <div className="absolute inset-0 -z-0">
-        <div className="absolute top-1/4 left-1/3 w-[30vw] h-[30vw] rounded-full bg-[#d4af37]/25 blur-[120px]" />
-        <div className="absolute bottom-1/4 right-1/3 w-[35vw] h-[35vw] rounded-full bg-[#a4161a]/25 blur-[150px]" />
-      </div>
+      <PageBackground />
 
       <div className="relative z-10 w-full max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-12 px-6 sm:px-10 lg:px-16 py-20">
         {/* Header */}

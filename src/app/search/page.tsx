@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { searchBibleVerses, SearchResult } from "@/lib/bibleApi";
 import { Loader2, Search, Compass, ArrowUp } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import PageBackground from "@/components/PageBackground";
+import { SEARCH_DEBOUNCE_MS, SCROLL_OFFSET_PX } from "@/lib/constants";
 
 // Helper for generating varied grid spans
 const getCardSpan = (textLength: number): string => {
@@ -67,7 +69,7 @@ const SearchPage: React.FC = () => {
       } finally {
         setLoading(false);
       }
-    }, 500);
+    }, SEARCH_DEBOUNCE_MS);
 
     return () => clearTimeout(timeout);
   }, [query]);
@@ -75,7 +77,7 @@ const SearchPage: React.FC = () => {
   // ✅ Auto-scroll to results when they appear
   useEffect(() => {
     if (!loading && results.length > 0 && resultsRef.current) {
-      const yOffset = -120;
+      const yOffset = SCROLL_OFFSET_PX;
       const elementTop =
         resultsRef.current.getBoundingClientRect().top + window.scrollY;
       window.scrollTo({ top: elementTop + yOffset, behavior: "smooth" });
@@ -109,14 +111,7 @@ const SearchPage: React.FC = () => {
       ref={topRef}
       className="relative min-h-screen bg-[#f9f5e7] text-[#2d2a26] p-4 md:p-8 pt-24 md:pt-32 overflow-hidden"
     >
-      {/* Background */}
-      <div
-        className="absolute inset-0 -z-20 bg-cover bg-center"
-        style={{ backgroundImage: "url('/images/parchment-bg.png')" }}
-      />
-      <div className="absolute inset-0 -z-10 bg-[#f9f5e7]/85" />
-      <div className="absolute top-1/4 left-1/3 w-[30vw] h-[30vw] rounded-full bg-[#d4af37]/20 blur-[120px] -z-0" />
-      <div className="absolute bottom-1/4 right-1/3 w-[35vw] h-[35vw] rounded-full bg-[#a4161a]/20 blur-[150px] -z-0" />
+      <PageBackground />
 
       {/* Main Content */}
       <div className="relative z-10 max-w-7xl mx-auto">

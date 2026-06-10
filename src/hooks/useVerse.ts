@@ -25,7 +25,6 @@ const useVerse = () => {
       setLoading(true);
       setError(null);
 
-      console.log("Fetching Verse of the Day (Trigger:", fetchTrigger, ")");
 
       try {
         const data: VerseOfTheDay | null = await fetchVerseOfTheDay();
@@ -49,7 +48,7 @@ const useVerse = () => {
           "name" in e &&
           (e as { name?: string }).name === "AbortError"
         ) {
-          console.log("Fetch aborted");
+          // fetch aborted on cleanup — expected, ignore
         } else {
           setVerseData(null);
           setError("An error occurred while fetching the verse.");
