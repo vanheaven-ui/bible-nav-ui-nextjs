@@ -28,6 +28,28 @@ export async function POST(req: Request) {
       );
     }
 
+    if (email.length > 320) {
+      return NextResponse.json({ error: "Email too long" }, { status: 400 });
+    }
+
+    if (username && username.length > 50) {
+      return NextResponse.json({ error: "Username too long" }, { status: 400 });
+    }
+
+    if (password.length < 8) {
+      return NextResponse.json(
+        { error: "Password must be at least 8 characters" },
+        { status: 400 }
+      );
+    }
+
+    if (!/[a-zA-Z]/.test(password) || !/[0-9]/.test(password)) {
+      return NextResponse.json(
+        { error: "Password must contain at least one letter and one number" },
+        { status: 400 }
+      );
+    }
+
     const existingUser = await prisma.user.findUnique({ where: { email } });
     if (existingUser) {
       return NextResponse.json(

@@ -1,5 +1,3 @@
-import { Session } from "next-auth";
-
 // -------------------- Interfaces --------------------
 
 export interface User {
@@ -28,7 +26,7 @@ export interface ErrorResponse {
 }
 
 export interface FavoriteVerse {
-  id: number;
+  id: string;
   userId?: string;
   book: string;
   chapter: number;
@@ -38,7 +36,7 @@ export interface FavoriteVerse {
 }
 
 export interface Note {
-  id: number;
+  id: string;
   userId: string;
   book: string;
   chapter: number;
@@ -131,10 +129,16 @@ export async function signupUser(
 
 // -------------------- Favorites --------------------
 
-export async function getFavoriteVerses(): Promise<{
-  verses: FavoriteVerse[];
-}> {
-  return makeLocalApiRequest<{ verses: FavoriteVerse[] }>("/api/favorites");
+export async function getFavoriteVerses(filters?: {
+  book?: string;
+  chapter?: number;
+}): Promise<{ verses: FavoriteVerse[] }> {
+  const query = new URLSearchParams();
+  if (filters?.book) query.append("book", filters.book);
+  if (filters?.chapter !== undefined)
+    query.append("chapter", filters.chapter.toString());
+  const endpoint = `/api/favorites${query.toString() ? `?${query.toString()}` : ""}`;
+  return makeLocalApiRequest<{ verses: FavoriteVerse[] }>(endpoint);
 }
 
 export async function addFavoriteVerse(
@@ -148,7 +152,7 @@ export async function addFavoriteVerse(
 }
 
 export async function deleteFavoriteVerse(
-  verseId: number
+  verseId: string
 ): Promise<{ message: string }> {
   return makeLocalApiRequest<{ message: string }>(
     `/api/favorites/${verseId}`,
@@ -184,7 +188,7 @@ export async function addNote(
   return makeLocalApiRequest<Note>("/api/notes", "POST", noteDetails);
 }
 
-export async function deleteNote(noteId: number): Promise<{ message: string }> {
+export async function deleteNote(noteId: string): Promise<{ message: string }> {
   return makeLocalApiRequest<{ message: string }>(
     `/api/notes/${noteId}`,
     "DELETE"

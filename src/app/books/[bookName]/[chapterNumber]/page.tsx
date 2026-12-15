@@ -16,7 +16,8 @@ import {
 } from "@/lib/backendApi";
 import { Heart, FileText } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Descendant, Element, Node, Text } from "slate";
+import { Descendant, Element, Text } from "slate";
+import { VERSE_HIGHLIGHT_DURATION_MS } from "@/lib/constants";
 import NoteEditor from "@/components/NoteEditor";
 import NoteCard from "@/components/NoteCard";
 import Spinner from "@/components/Spinner";
@@ -52,7 +53,7 @@ const ChapterVersesPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [favoriteLoading, setFavoriteLoading] = useState<number | null>(null);
-  const [deleteLoading, setDeleteLoading] = useState<number | null>(null);
+  const [deleteLoading, setDeleteLoading] = useState<string | null>(null);
   const [saveLoading, setSaveLoading] = useState(false);
 
   const [selectedVerse, setSelectedVerse] = useState<Verse | null>(null);
@@ -85,18 +86,12 @@ const ChapterVersesPage: React.FC = () => {
         if (session) {
           // fetch favorites and notes only if user is logged in
           const [favsResponse, notesResponse] = await Promise.all([
-            getFavoriteVerses(),
+            getFavoriteVerses({ book: decodedBookName, chapter: chapterNum }),
             getNotes({ book: decodedBookName, chapter: chapterNum }),
           ]);
 
           favs = favsResponse?.verses ?? [];
           notes = notesResponse?.notes ?? [];
-          console.log(
-            notes,
-            "Do we have notes",
-            notesResponse,
-            "We have a response from the API"
-          );
         }
 
         const bibleChapter = await chapterPromise;
@@ -126,8 +121,6 @@ const ChapterVersesPage: React.FC = () => {
     loadData();
   }, [decodedBookName, chapterNum, session, status]);
 
-  console.log(userNotes, favorites);
-
   // Scroll to verse if "verse" param exists
   useEffect(() => {
     if (scrollToVerseParam && chapter && verseRefs.current) {
@@ -136,7 +129,7 @@ const ChapterVersesPage: React.FC = () => {
       if (verseEl) {
         verseEl.scrollIntoView({ behavior: "smooth", block: "center" });
         setHighlightVerse(verseNum);
-        setTimeout(() => setHighlightVerse(null), 2500);
+        setTimeout(() => setHighlightVerse(null), VERSE_HIGHLIGHT_DURATION_MS);
       }
     }
   }, [scrollToVerseParam, chapter]);
@@ -239,7 +232,7 @@ const ChapterVersesPage: React.FC = () => {
     [currentNoteContent, selectedVerse, chapter, decodedBookName, chapterNum]
   );
 
-  const handleDeleteNote = useCallback(async (noteId: number) => {
+  const handleDeleteNote = useCallback(async (noteId: string) => {
     if (!window.confirm("Delete this note?")) return;
     try {
       setDeleteLoading(noteId);
@@ -252,11 +245,6 @@ const ChapterVersesPage: React.FC = () => {
     } finally {
       setDeleteLoading(null);
     }
-  }, []);
-
-  const getPlainText = useCallback((content: Descendant[]) => {
-    if (!content) return "";
-    return content.map((node) => Node.string(node)).join(" ");
   }, []);
 
   return (
@@ -378,10 +366,7 @@ const ChapterVersesPage: React.FC = () => {
                       {/* Inline Note Previews */}
                       {verseNotes.length > 0 && (
                         <div className="mt-2 space-y-1">
-                          <NotePreview
-                            note={verseNotes[0]}
-                            getPlainText={getPlainText}
-                          />
+                          <NotePreview note={verseNotes[0]} />
                           {verseNotes.length > 1 && (
                             <span className="text-xs text-[#6b705c] block pl-2 italic">
                               + {verseNotes.length - 1} more note(s)...
@@ -396,7 +381,6 @@ const ChapterVersesPage: React.FC = () => {
                           <NoteCard
                             key={note.id}
                             note={note}
-                            getPlainText={getPlainText}
                             onDelete={handleDeleteNote}
                             deleteLoading={deleteLoading === note.id}
                           />
@@ -493,7 +477,6 @@ const ChapterVersesPage: React.FC = () => {
                     <NoteCard
                       key={note.id}
                       note={note}
-                      getPlainText={getPlainText}
                       onDelete={handleDeleteNote}
                       deleteLoading={deleteLoading === note.id}
                     />

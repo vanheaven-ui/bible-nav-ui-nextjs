@@ -1,0 +1,9 @@
+export const SEARCH_DEBOUNCE_MS = 500;
+export const SCROLL_OFFSET_PX = -120;
+export const VERSE_HIGHLIGHT_DURATION_MS = 2500;
+export const API_TIMEOUT_MS = 8000;
+export const BIBLE_API_CACHE_TTL_S = 12 * 60 * 60; // 12 hours
+export const MAX_NOTE_CONTENT_BYTES = 50_000;
+export const MAX_VERSE_TEXT_LENGTH = 2000;
+export const PASSWORD_MIN_LENGTH = 8;
+export const OLD_TESTAMENT_COUNT = 39;

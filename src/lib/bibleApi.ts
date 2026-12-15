@@ -1,8 +1,11 @@
-// backendApi.ts
+// bibleApi.ts
 const VERSE_OF_THE_DAY_API_URL =
   "https://beta.ourmanna.com/api/v1/get?format=json&order=daily";
 const BIBLE_API_BASE_URL = "https://bible-api.com/";
 const BIBLE_SUPERSEARCH_API_BASE_URL = "https://api.biblesupersearch.com/api/";
+
+const API_TIMEOUT_MS = 8000;
+const BIBLE_API_CACHE_TTL_S = 12 * 60 * 60; // 12 hours in seconds
 
 // ---------- Interfaces ----------
 export interface VerseOfTheDay {
@@ -99,30 +102,25 @@ interface SuperSearchChapterApiResponse {
   };
 }
 
-// ---------- Cache with Expiration ----------
-interface CacheItem<T> {
-  data: T;
-  expiry: number;
-}
-const cache = new Map<string, CacheItem<unknown>>();
-
-// ---------- Fetch Helper ----------
+// ---------- Fetch Helper with Next.js cache + timeout ----------
 async function fetchJson<T>(
   url: string,
-  ttl = 12 * 60 * 60 * 1000,
+  revalidate = BIBLE_API_CACHE_TTL_S,
   signal?: AbortSignal
 ): Promise<T | null> {
-  const now = Date.now();
-  const cached = cache.get(url);
-  if (cached && cached.expiry > now) return cached.data as T;
+  const timeout = AbortSignal.timeout(API_TIMEOUT_MS);
+  const combined = signal
+    ? AbortSignal.any([signal, timeout])
+    : timeout;
 
   try {
-    const response = await fetch(url, { signal });
+    const response = await fetch(url, {
+      signal: combined,
+      next: { revalidate },
+    });
     if (!response.ok)
       throw new Error(`Fetch failed: ${response.status} ${response.statusText}`);
-    const data = (await response.json()) as T;
-    cache.set(url, { data, expiry: now + ttl });
-    return data;
+    return (await response.json()) as T;
   } catch (error) {
     console.error("Fetch error:", error);
     return null;
@@ -203,7 +201,8 @@ const bookShortNames: Record<string, string> = {
 
 // Verse of the Day
 export async function fetchVerseOfTheDay(): Promise<VerseOfTheDay | null> {
-  return fetchJson<VerseOfTheDay>(VERSE_OF_THE_DAY_API_URL);
+  // Revalidate once per day (86400s)
+  return fetchJson<VerseOfTheDay>(VERSE_OF_THE_DAY_API_URL, 86400);
 }
 
 // Fetch Bible Verse by reference
@@ -242,7 +241,6 @@ export async function fetchBibleBooks(
   );
 }
 
-// backendApi.ts (updated)
 export async function fetchBibleChapter(
   book: string,
   chapter: number,
@@ -279,15 +277,13 @@ export async function fetchBibleChapter(
     console.error("Error fetching chapter from API:", err);
   }
 
-  // GUARANTEE: always return a BibleChapter object with an array
   return {
     chapter,
-    verses: [], 
+    verses: [],
   };
 }
 
-
-// 🔍 Enhanced Keyword + Reference Search
+// Enhanced Keyword + Reference Search
 export async function searchBibleVerses(
   query: string,
   version = "kjv"
@@ -299,9 +295,9 @@ export async function searchBibleVerses(
   const isReference = refPattern.test(trimmed);
 
   if (isReference) {
-    // Bible-API handles direct references best
     const data = await fetchJson<BibleApiSearchResponse>(
-      `${BIBLE_API_BASE_URL}${encodeURIComponent(trimmed)}?translation=${version}`
+      `${BIBLE_API_BASE_URL}${encodeURIComponent(trimmed)}?translation=${version}`,
+      0 // no cache for search results
     );
     return (
       data?.verses?.map((v) => ({
@@ -312,16 +308,15 @@ export async function searchBibleVerses(
       })) ?? []
     );
   } else {
-    // Perform keyword search using BibleSuperSearch
     const keywordUrl = `${BIBLE_SUPERSEARCH_API_BASE_URL}search?bible=${version}&query=${encodeURIComponent(
       trimmed
     )}`;
-    const data = await fetchJson<SuperSearchResponse>(keywordUrl);
+    const data = await fetchJson<SuperSearchResponse>(keywordUrl, 0);
 
-    // Fallback to Bible API search (sometimes more generous)
     if (!data?.results?.length) {
       const fallback = await fetchJson<BibleApiSearchResponse>(
-        `${BIBLE_API_BASE_URL}${encodeURIComponent(trimmed)}?translation=${version}`
+        `${BIBLE_API_BASE_URL}${encodeURIComponent(trimmed)}?translation=${version}`,
+        0
       );
       return (
         fallback?.verses?.map((v) => ({

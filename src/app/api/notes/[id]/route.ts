@@ -80,10 +80,21 @@ export async function PATCH(req: NextRequest, context: Context) {
   const userId = session.user.id;
 
   try {
-    const data = await req.json(); // fields to update
+    const body = await req.json();
+    const { content } = body;
+
+    if (!content) {
+      return NextResponse.json({ error: "content is required" }, { status: 400 });
+    }
+
+    const contentStr = JSON.stringify(content);
+    if (contentStr.length > 50000) {
+      return NextResponse.json({ error: "Note content too large" }, { status: 400 });
+    }
+
     const updated = await prisma.note.updateMany({
       where: { id, userId },
-      data,
+      data: { content },
     });
 
     if (updated.count === 0) {
