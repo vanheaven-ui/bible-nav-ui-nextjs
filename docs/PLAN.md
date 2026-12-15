@@ -31,6 +31,7 @@ Goal: patch known vulnerabilities, fix real bugs, remove dead weight. No visual 
 - Pass the abort signal through `fetchVerseOfTheDay`; fix the reference regex to handle multi-word books ("1 Corinthians 13:4", "Song of Solomon"); delete `VerseItem.tsx`, dead `loginUser`/`signupUser`/`AuthResponse` code, stale `.js` script; resolve the Inter/Montserrat conflict (keep Montserrat); make OT/NT classification not depend on `Number(id)` **[verify API id shape first — if unverifiable, sort by canonical book order list]**.
 - **Out of scope**: UI redesign. (Chapter-page guest access moved to 0.4.)
 - **Done when**: lint/typecheck pass; search for "1 Corinthians 13:4" routes to reference lookup; no unused exports remain.
+- **Note**: this PR adds the first real tests — **vitest is approved here** as a devDependency (replaces the temporary `test` placeholder script from 0.1).
 
 ### 0.4 `phase-0/guest-chapter-read`
 - **Scope**: `src/app/books/[bookName]/[chapterNumber]/page.tsx` only.
