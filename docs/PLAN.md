@@ -1,0 +1,141 @@
+# Plan
+
+Phased improvement plan derived from `docs/AUDIT.md`. Each item is sized to be **one PR** (branch `phase-N/<short-name>`, base `develop`, under ~400 lines where possible). Work top to bottom; items within a phase can be reordered. Do not start an item that is not listed here or in an issue.
+
+Conventions: ✅ done · scope = what the PR touches · out of scope = what it must NOT touch.
+
+---
+
+## Phase 0 — Safety & bug fixes
+
+Goal: patch known vulnerabilities, fix real bugs, remove dead weight. No visual redesign.
+
+### 0.1 `phase-0/deps-and-toolchain`
+- **Scope**: `package.json`, `pnpm-lock.yaml` (commit it; remove `package-lock.json`), `next.config.ts` (only if needed for the upgrade), CI workflow already exists — verify it passes.
+- Upgrade `next` 15.4.4 → latest patched 15.x (clears the critical RCE/SSRF advisories). **Approved:** upgrading `next-auth` and `@auth/*` packages is allowed here despite the auth gate — they are required to clear the critical `@auth/core` advisories. Keep auth behavior unchanged; verify login/signup still work on preview.
+- Fix `"lint"` script (`next lint` is deprecated) → `eslint .`; add `typecheck` and `test` scripts.
+- Remove unused deps `axios`, `google-auth-library`, `@google/generative-ai` (deprecated; AI route migration to `@google/genai`/AI SDK is Phase 4).
+- **Out of scope**: app logic, UI, Prisma schema.
+- **Done when**: `pnpm audit` shows 0 critical in `next`/`next-auth`; `pnpm lint && pnpm typecheck && pnpm build` pass.
+
+### 0.2 `phase-0/api-hardening`
+- **Scope**: `src/app/api/**` only.
+- Add **zod** (approved) validation to all POST/PATCH bodies: favorites, notes, signup, ai. Type-check `chapter`/`verseNumber`/`verse` as integers with NaN guards. Cap note `content` structure (array of slate nodes, max depth/size).
+- Add a simple in-memory or Upstash-free rate limit for `/api/ai` and `/api/signup` (per-IP, e.g. 10 req/min) — keep it dependency-free.
+- Return consistent error shape `{ error: string }`.
+- **Out of scope**: auth flow changes, schema migrations.
+- **Done when**: malformed bodies return 400 not 500; AI endpoint rejects >N requests/min; existing happy paths still work.
+
+### 0.3 `phase-0/bugfixes-and-cleanup`
+- **Scope**: `src/hooks/useVerse.ts`, `src/lib/bibleApi.ts`, `src/components/VerseItem.tsx` (delete), `src/lib/backendApi.ts` (remove dead auth helpers), `scripts/sync-google-users.js` (delete duplicate), `src/app/books/page.tsx` (OT/NT split), `src/app/globals.css` + `layout.tsx` (font conflict).
+- Pass the abort signal through `fetchVerseOfTheDay`; fix the reference regex to handle multi-word books ("1 Corinthians 13:4", "Song of Solomon"); delete `VerseItem.tsx`, dead `loginUser`/`signupUser`/`AuthResponse` code, stale `.js` script; resolve the Inter/Montserrat conflict (keep Montserrat); make OT/NT classification not depend on `Number(id)` **[verify API id shape first — if unverifiable, sort by canonical book order list]**.
+- **Out of scope**: UI redesign. (Chapter-page guest access moved to 0.4.)
+- **Done when**: lint/typecheck pass; search for "1 Corinthians 13:4" routes to reference lookup; no unused exports remain.
+
+### 0.4 `phase-0/guest-chapter-read`
+- **Scope**: `src/app/books/[bookName]/[chapterNumber]/page.tsx` only.
+- Remove the `status !== "authenticated"` early return so guests can read chapters; fetch favorites/notes only when a session exists; prompt sign-in (inline, not `alert()`) when a guest tries to favorite or annotate.
+- Small PR — run right after 0.3. This is the biggest portfolio risk (guests currently see an infinite spinner), so it does not wait for Phase 1.
+- **Out of scope**: server-component conversion (Phase 1.2), notes/favorites feature changes.
+- **Done when**: logged-out user can open any chapter and read verses; favorite/note actions prompt login; signed-in behavior unchanged.
+
+---
+
+## Phase 1 — Server-first rendering + SEO
+
+Goal: pages render on the server, are indexable, and load fast. Biggest portfolio-visible win.
+
+### 1.1 `phase-1/seo-foundation`
+- **Scope**: `src/app/layout.tsx`, new `sitemap.ts`, `robots.ts`, `manifest.ts`, `icon.svg`, per-route `generateMetadata` for `books/[bookName]` and `books/[bookName]/[chapterNumber]`, JSON-LD (`Book`/`Chapter`/`Verse`) on chapter pages.
+- Title template (`%s · Bible Nav`), real description/keywords, OG + Twitter metadata, canonical URLs.
+- **Out of scope**: converting pages to server components (1.2), visual changes.
+- **Done when**: view-source shows per-page titles/descriptions; `sitemap.xml` lists book/chapter URLs; Rich Results test shows no errors.
+
+### 1.2 `phase-1/server-components`
+- **Scope**: `src/app/page.tsx`, `books/page.tsx`, `books/[bookName]/page.tsx`, `books/[bookName]/[chapterNumber]/page.tsx`, `search/page.tsx` + new `loading.tsx`/`error.tsx` boundaries.
+- Move data fetching server-side (fetch with `revalidate`; Bible APIs already cached 12h). Keep interactive parts (favorites, notes, verse panel, AI drawer) as small client islands.
+- Guest chapter reading was fixed in 0.4 — preserve that behavior while converting.
+- **Out of scope**: notes/favorites feature changes, design changes.
+- **Done when**: chapter HTML contains verse text without JS; Lighthouse SEO ≥ 95; guests can still read any chapter (0.4 regression check).
+
+### 1.3 `phase-1/verse-of-day-ssr`
+- **Scope**: homepage verse card + `useVerse`.
+- Render verse-of-day on the server (daily `revalidate`), keep client refresh as progressive enhancement; fix or remove the zustand `verseStore` if it becomes redundant.
+- **Out of scope**: other homepage sections.
+- **Done when**: homepage HTML includes today's verse; no client fetch waterfall for it.
+
+---
+
+## Phase 2 — Look & speed
+
+### 2.1 `phase-2/assets-and-images`
+- **Scope**: `public/`, image usage.
+- Compress/convert `nav-bg.jpg` (2.7 MB → target < 300 KB, e.g. webp/avif), audit `parchment-bg*.png`, delete unused `background.jpg`/`parchment-bg-2.png`/default Next svgs after confirming, adopt `next/image` for content images.
+- **Done when**: total `public/` weight down ≥ 70%; no image > 500 KB unoptimized.
+
+### 2.2 `phase-2/design-tokens`
+- **Scope**: `globals.css`, `tailwind.config.ts`, shared class constants.
+- Replace scattered hex literals (`#6b705c`, `#a4161a`, `#d4af37`, `#f9f5e7`…) with Tailwind theme tokens; consistent spacing/radius/shadow scale; fix `font-family` in globals to use the `next/font` variable.
+- **Done when**: no raw hex outside the theme definition; visual diff is intentionally reviewed.
+
+### 2.3 `phase-2/bundle-diet`
+- **Scope**: imports, `next.config.ts`.
+- Lazy-load `framer-motion`, `slate`, `react-markdown`, `react-tooltip` via `next/dynamic`; tree-shake lucide icons; remove unused deps (`react-tooltip` if unused, `zustand` persist if dropped).
+- **Done when**: `next build` bundle report shows smaller First Load JS on chapter page; no regression in interactions.
+
+---
+
+## Phase 3 — Engagement
+
+### 3.1 `phase-3/reading-experience`
+- Prev/next chapter navigation, verse deep-linking polish, copy/share verse buttons, reading progress indicator.
+- **Done when**: user can read continuously book→chapter without returning to index.
+
+### 3.2 `phase-3/search-ux`
+- Instant/reference-aware search UI, recent searches, keyboard shortcut (`/` to focus), empty/error states.
+- **Done when**: "John 3:16" and keyword searches both work from the UI; multi-word book references fixed end-to-end.
+
+### 3.3 `phase-3/notes-favorites-ux`
+- Replace `alert()`/`confirm()` with inline UI; optimistic favorite toggles; notes list page polish; empty states.
+- **Done when**: no native dialogs; favorites/notes feel instant.
+
+---
+
+## Phase 4 — AI showcase
+
+### 4.1 `phase-4/ai-sdk-migration`
+- Migrate `/api/ai` to `@google/genai` (or Vercel AI SDK + Gemini provider — decide and record why), streaming responses, conversation context.
+- **Done when**: chat streams tokens; API key never reaches client; rate limit still enforced.
+
+### 4.2 `phase-4/ai-study-features`
+- Context-aware actions: "Explain this verse", "Cross-references", "Summarize my notes on this chapter" (uses user's own Prisma data — the portfolio differentiator).
+- Persist conversations (new Prisma model → **migration needs approval**).
+- **Done when**: AI answers cite the actual verse/chapter context; demo-able from the UI.
+
+---
+
+## Phase 5 — Tests, CI & polish
+
+### 5.1 `phase-5/unit-tests`
+- Vitest for `bibleApi` parsing/search-reference logic, API route validation, slate utils.
+- **Done when**: `pnpm test` covers the bug-fix regressions from Phase 0.
+
+### 5.2 `phase-5/e2e-smoke`
+- Playwright (or minimal) smoke: home renders, book→chapter loads, search works, login page loads. Run in CI on PRs.
+- **Done when**: CI runs smoke tests; flaky external API calls are mocked.
+
+### 5.3 `phase-5/lighthouse-ci`
+- Lighthouse CI workflow; budgets for Performance/SEO/A11y/BP.
+- **Done when**: PR comments or artifacts show Lighthouse scores; budgets enforced.
+
+### 5.4 `phase-5/docs-and-release`
+- README final pass (features = only what shipped), `docs/ARCHITECTURE.md`, update `.env.example`, changelog/release notes, portfolio cross-link.
+- **Done when**: a new contributor can go README → running app in < 15 min.
+
+---
+
+## Suggested PR order
+
+`0.1 → 0.2 → 0.3 → 0.4 → 1.1 → 1.2 → 1.3 → 2.1 → 2.3 → 2.2 → 3.x → 4.x → 5.x`
+
+(2.2 design tokens can slide earlier if UI work starts; 5.1 tests should land alongside the phases they cover, not only at the end.)

@@ -1,0 +1,35 @@
+# Audit
+
+Verified findings from a code-level audit on 2026-12-15. Items marked **[unverified]** could not be confirmed without running the app or reaching the live deployment (the Vercel URL was unreachable from the audit environment).
+
+## Checklist results
+
+| # | Claim | Verdict | Evidence |
+|---|-------|---------|----------|
+| 1 | Chapter page returns early unless authenticated → logged-out users see a spinner forever | **Confirmed** | `src/app/books/[bookName]/[chapterNumber]/page.tsx:73-75` — `useEffect` returns early when `status !== "authenticated"` and `loading` stays `true`, so the spinner never resolves for guests. Guests cannot read chapters at all. |
+| 2 | PATCH routes pass raw body to `updateMany` (mass assignment, userId overwrite) | **Refuted (mostly)** | `api/favorites/[id]` PATCH whitelists `verseText` and validates it; `userId` comes from the session, not the body. `api/notes/[id]` PATCH passes `content` through unvalidated — it is the only field written and `userId` cannot be overwritten, but arbitrary JSON (up to ~50 KB) is stored without shape validation. No mass-assignment of `userId` exists. |
+| 3 | `/api/ai` has no auth, rate limit, or input cap | **Partially refuted** | Auth **is** present (`route.ts:9-12` returns 401 without a session) and a 2000-char prompt cap exists (`route.ts:32`). **No rate limiting** — confirmed. Gemini calls are unbounded per user. |
+| 4 | Next.js 15.4.4 is unpatched | **Confirmed** | `npm audit` reports critical advisories affecting `next <= 16.3.0-preview.10` (RCE in image optimizer, RSC/DoS, middleware bypass, cache poisoning — ~30 advisories), plus critical `@auth/core` (homoglyph bypass, unbound OAuth state/PKCE cookies), high `axios`, high `postcss`/`sharp`/`source-map-js`/`nanoid`. 19 vulnerabilities total (4 critical, 13 high). Fix requires `next@15.5.x`+ and `next-auth`/`@auth/*` bumps. |
+| 5 | Ids are string cuids but typed as number; AuthSync uses `Number(id)` | **Partially refuted** | Schema uses `@default(cuid())` strings; `backendApi.ts` types `id: string` correctly. `AuthSync` does **not** call `Number(id)`. However `authStore.User.id` is `number \| string`, and `books/page.tsx:41,47` splits OT/NT via `Number(b.id)` — if the SuperSearch API returns non-numeric ids this silently mis-classifies books. **[unverified]** whether the API returns numeric ids. |
+| 6 | No unique constraint/indexes on Favorite; Prisma not a singleton | **Half confirmed** | `Favorite` has `@@index([userId])` and `@@index([userId, book, chapter])` but **no `@@unique([userId, book, chapter, verseNumber])`** → duplicate favorites are possible. `Note` has the same gap. Prisma client **is** a proper singleton via `globalThis` (`lib/prisma.ts`) — that part is fine. |
+| 7 | `useVerse` abort signal unused; search regex fails multi-word books | **Confirmed** | `useVerse.ts:22,69` creates an `AbortController` and calls `controller.abort()` but never passes `signal` into `fetchVerseOfTheDay` → abort is a no-op. `bibleApi.ts:294` regex `^[1-3]?\s?[A-Za-z]+\s?\d+(:\d+)?$` fails "1 Corinthians 13:4", "Song of Solomon 2:1", "Song of Songs". |
+| 8 | Dead code and unused deps; pnpm vs npm lockfile mismatch | **Confirmed** | `VerseItem.tsx` is unreferenced. `axios` and `google-auth-library` are not imported anywhere in `src/` or `scripts/` (only `@google/generative-ai`, `bcrypt`, `prisma` are used by the sync script). `loginUser`/`AuthResponse`/`signupUser` helpers in `backendApi.ts` are unused — `/api/auth` POST does not exist (only `[...nextauth]`). `scripts/sync-google-users.js` is a stale compiled duplicate of the `.ts`. `package-lock.json` is tracked while `pnpm-lock.yaml` exists untracked; `packageManager` says pnpm → ambiguous. |
+| 9 | All pages `"use client"`; no sitemap/robots/metadata/OG/JSON-LD | **Confirmed** | All 9 page files start with `"use client"` (including `not-found`). Only root `layout.tsx` exports metadata ("Bible Nav", generic description). No `sitemap.ts`, `robots.ts`, `manifest.ts`, `opengraph-image`, or JSON-LD anywhere. Every page is an empty shell to crawlers; verse-of-day and book/chapter data are client-fetched only. |
+| 10 | 2.8 MB background image; no `next/image`; no tests, CI, loading/error files | **Confirmed** | `public/nav-bg.jpg` is 2,822,262 bytes (~2.7 MB) loaded as a CSS `background-image` in `layout.tsx`. `public/images/parchment-bg.png` is 305 KB, `parchment-bg-2.png` 167 KB (latter appears unused). No `next/image` usage anywhere. No test files, no `.github/workflows`, no `loading.tsx`/`error.tsx`/route `not-found.tsx`. |
+| 11 | Stale README, MIT badge without LICENSE, wrong footer text | **Confirmed / partially refuted** | README is stale: `npm install` commands (project uses pnpm), placeholder clone URL `yourusername/bible-nav`, broken roadmap numbering (`7`/`8` unbulleted), claims features that don't exist. No `LICENSE` file despite the MIT badge. Footer says "Built by vanheaven-ui" linking to `github.com/vanheaven-ui` — that **is** the actual git remote owner, so it is not wrong, but it doesn't match the public portfolio identity (mworekwa-ezekiel.vercel.app); branding should be confirmed. **[unverified intent]** |
+
+## Additional findings
+
+- **Font conflict**: `layout.tsx` loads `Montserrat` via `next/font`, but `globals.css` sets `font-family: "Inter"` on `html, body` — Inter is never loaded, so Montserrat may not apply as intended.
+- **Broken lint script**: `"lint": "next lint"` — `next lint` is removed in Next.js 16 and deprecated in 15; there is no `typecheck` or `test` script.
+- **POST `/api/favorites` weak validation**: `chapter`/`verseNumber` are only truthiness-checked; strings/NaN reach Prisma → 500 instead of 400.
+- **POST `/api/notes`**: `content` is arbitrary JSON (only a serialized-size cap); `chapter`/`verse` coerced with `Number()` without NaN checks.
+- **No rate limiting anywhere**: signup, login (NextAuth defaults aside), favorites/notes, and especially `/api/ai` (paid Gemini calls) are unthrottled.
+- **CSP includes `'unsafe-eval'`** in `script-src` (`next.config.ts`) — weakens XSS protection; likely only needed for dev.
+- **`authStore` dual auth state**: zustand store + NextAuth session + localStorage token that is never sent (`makeLocalApiRequest` relies on cookies; `token`/`localStorage.authToken` appear vestigial from a previous backend).
+- **`parseDates` heuristic** in `backendApi.ts` converts any ISO-looking string to `Date` recursively — fragile but functional.
+- **`books/page.tsx` OT/NT split** depends on `Number(b.id)` ordering (see #5).
+- **`not-found.tsx` is `"use client"`** — unnecessary; hurts the 404 page's SEO/SSR.
+- **AI route uses deprecated `@google/generative-ai`** — replaced by `@google/genai` (or the Vercel `ai` SDK).
+- **README roadmap** lists "Notes and highlights" unchecked though notes shipped; "Multi-language" unchecked (true).
+- **`.env.example`** is accurate for current vars; missing nothing critical, but `NEXTAUTH_SECRET` vs Auth.js v5 `AUTH_SECRET` naming should be confirmed during the upgrade.

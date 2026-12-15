@@ -1,0 +1,3 @@
+# PR drafts
+
+One Ship kit per planned PR, saved by the agent as `<pr-id>.md` (e.g. `phase-0-deps-and-toolchain.md`). These are drafts — the human copies the commands into their terminal.
