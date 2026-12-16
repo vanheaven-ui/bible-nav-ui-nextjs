@@ -27,10 +27,17 @@ const useVerse = () => {
 
 
       try {
-        const data: VerseOfTheDay | null = await fetchVerseOfTheDay();
+        const data: VerseOfTheDay | null = await fetchVerseOfTheDay(
+          controller.signal
+        );
+
+        // A superseded fetch (refresh/unmount) must not write state — the
+        // newer effect owns loading/error/verse now.
+        if (controller.signal.aborted) return;
 
         if (data?.verse?.details) {
           setVerseData(data.verse.details);
+          setError(null);
 
           if (fetchTrigger === 0) {
             const today = new Date().toISOString().split("T")[0];
@@ -55,7 +62,7 @@ const useVerse = () => {
           console.error(e);
         }
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
 

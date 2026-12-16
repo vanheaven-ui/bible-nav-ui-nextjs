@@ -12,11 +12,6 @@ export interface User {
   updatedAt: Date;
 }
 
-export interface AuthResponse {
-  token: string;
-  user: User;
-}
-
 export interface SignupResponse {
   user: User;
 }
@@ -104,16 +99,6 @@ export async function makeLocalApiRequest<T>(
 }
 
 // -------------------- Auth --------------------
-
-export async function loginUser(
-  email: string,
-  password: string
-): Promise<AuthResponse> {
-  return makeLocalApiRequest<AuthResponse>("/api/auth", "POST", {
-    email,
-    password,
-  });
-}
 
 export async function signupUser(
   username: string,
