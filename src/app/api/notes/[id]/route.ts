@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
+import {
+  badRequest,
+  notePatchSchema,
+  parseJsonBody,
+} from "@/lib/validation";
 
 // Updated Context type for Next.js 15 async dynamic params
 type Context = { params: Promise<{ id: string }> };
@@ -80,21 +85,20 @@ export async function PATCH(req: NextRequest, context: Context) {
   const userId = session.user.id;
 
   try {
-    const body = await req.json();
-    const { content } = body;
-
-    if (!content) {
-      return NextResponse.json({ error: "content is required" }, { status: 400 });
+    const body = await parseJsonBody(req);
+    const parsed = notePatchSchema.safeParse(body);
+    if (!parsed.success) {
+      return badRequest(
+        body === null ? "Invalid JSON body" : (parsed.error.issues[0]?.message ?? "Invalid content")
+      );
     }
-
-    const contentStr = JSON.stringify(content);
-    if (contentStr.length > 50000) {
-      return NextResponse.json({ error: "Note content too large" }, { status: 400 });
-    }
+    const { content } = parsed.data;
 
     const updated = await prisma.note.updateMany({
       where: { id, userId },
-      data: { content },
+      data: {
+        content: typeof content === "string" ? content : JSON.stringify(content),
+      },
     });
 
     if (updated.count === 0) {

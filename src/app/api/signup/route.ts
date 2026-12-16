@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcrypt";
-
-interface RegisterRequestBody {
-  username?: string;
-  email?: string;
-  password?: string;
-}
+import { clientIp, rateLimit } from "@/lib/rateLimit";
+import {
+  badRequest,
+  parseJsonBody,
+  signupSchema,
+  tooManyRequests,
+} from "@/lib/validation";
 
 interface RegisterResponse {
   user: {
@@ -17,37 +18,24 @@ interface RegisterResponse {
 }
 
 export async function POST(req: Request) {
+  const limit = rateLimit(`signup:${clientIp(req)}`);
+  if (!limit.ok) {
+    return tooManyRequests(limit.retryAfterSeconds ?? 60);
+  }
+
   try {
-    const body: RegisterRequestBody = await req.json();
-    const { username, email, password } = body;
-
-    if (!email || !password) {
-      return NextResponse.json(
-        { error: "Email & password required" },
-        { status: 400 }
+    const body = await parseJsonBody(req);
+    const parsed = signupSchema.safeParse(body);
+    if (!parsed.success) {
+      return badRequest(
+        body === null ? "Invalid JSON body" : (parsed.error.issues[0]?.message ?? "Invalid request body")
       );
     }
+    const { username, email, password } = parsed.data;
 
-    if (email.length > 320) {
-      return NextResponse.json({ error: "Email too long" }, { status: 400 });
-    }
-
-    if (username && username.length > 50) {
-      return NextResponse.json({ error: "Username too long" }, { status: 400 });
-    }
-
-    if (password.length < 8) {
-      return NextResponse.json(
-        { error: "Password must be at least 8 characters" },
-        { status: 400 }
-      );
-    }
-
+    // Keep the app's existing password policy on top of the schema minimum.
     if (!/[a-zA-Z]/.test(password) || !/[0-9]/.test(password)) {
-      return NextResponse.json(
-        { error: "Password must contain at least one letter and one number" },
-        { status: 400 }
-      );
+      return badRequest("Password must contain at least one letter and one number");
     }
 
     const existingUser = await prisma.user.findUnique({ where: { email } });

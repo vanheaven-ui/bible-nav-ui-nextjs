@@ -10,7 +10,7 @@ Conventions: ✅ done · scope = what the PR touches · out of scope = what it m
 
 Goal: patch known vulnerabilities, fix real bugs, remove dead weight. No visual redesign.
 
-### 0.1 `phase-0/deps-and-toolchain`
+### 0.1 `phase-0/deps-and-toolchain` ✅ merged
 - **Scope**: `package.json`, `pnpm-lock.yaml` (commit it; remove `package-lock.json`), `next.config.ts` (only if needed for the upgrade), CI workflow already exists — verify it passes.
 - Upgrade `next` 15.4.4 → latest patched 15.x (clears the critical RCE/SSRF advisories). **Approved:** upgrading `next-auth` and `@auth/*` packages is allowed here despite the auth gate — they are required to clear the critical `@auth/core` advisories. Keep auth behavior unchanged; verify login/signup still work on preview.
 - Fix `"lint"` script (`next lint` is deprecated) → `eslint .`; add `typecheck` and `test` scripts.
@@ -18,7 +18,7 @@ Goal: patch known vulnerabilities, fix real bugs, remove dead weight. No visual 
 - **Out of scope**: app logic, UI, Prisma schema.
 - **Done when**: `pnpm audit` shows 0 critical in `next`/`next-auth`; `pnpm lint && pnpm typecheck && pnpm build` pass.
 
-### 0.2 `phase-0/api-hardening`
+### 0.2 `phase-0/api-hardening` — implemented, pending review/merge
 - **Scope**: `src/app/api/**` only.
 - Add **zod** (approved) validation to all POST/PATCH bodies: favorites, notes, signup, ai. Type-check `chapter`/`verseNumber`/`verse` as integers with NaN guards. Cap note `content` structure (array of slate nodes, max depth/size).
 - Add a simple in-memory or Upstash-free rate limit for `/api/ai` and `/api/signup` (per-IP, e.g. 10 req/min) — keep it dependency-free.

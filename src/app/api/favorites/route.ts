@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
+import {
+  badRequest,
+  favoriteCreateSchema,
+  intParam,
+  parseJsonBody,
+} from "@/lib/validation";
 
 export async function GET(req: NextRequest) {
   const session = await auth();
@@ -13,12 +19,13 @@ export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
 
   const book = searchParams.get("book") ?? undefined;
-  const chapter = searchParams.get("chapter")
-    ? Number(searchParams.get("chapter"))
-    : undefined;
+  const chapter = intParam(searchParams.get("chapter"));
 
-  const page = Math.max(1, Number(searchParams.get("page") ?? "1"));
-  const limit = Math.min(100, Math.max(1, Number(searchParams.get("limit") ?? "50")));
+  const page = Math.max(1, intParam(searchParams.get("page")) ?? 1);
+  const limit = Math.min(
+    100,
+    Math.max(1, intParam(searchParams.get("limit")) ?? 50)
+  );
   const skip = (page - 1) * limit;
 
   const where = {
@@ -71,23 +78,14 @@ export async function POST(req: NextRequest) {
   const userId = session.user.id;
 
   try {
-    const body = await req.json();
-    const { book, chapter, verseNumber, verseText } = body;
-
-    if (!book || !chapter || !verseNumber || !verseText) {
-      return NextResponse.json(
-        { error: "Missing required fields" },
-        { status: 400 }
+    const body = await parseJsonBody(req);
+    const parsed = favoriteCreateSchema.safeParse(body);
+    if (!parsed.success) {
+      return badRequest(
+        body === null ? "Invalid JSON body" : (parsed.error.issues[0]?.message ?? "Invalid request body")
       );
     }
-
-    if (typeof book !== "string" || book.length > 50) {
-      return NextResponse.json({ error: "Invalid book name" }, { status: 400 });
-    }
-
-    if (typeof verseText !== "string" || verseText.length > 2000) {
-      return NextResponse.json({ error: "Verse text too long" }, { status: 400 });
-    }
+    const { book, chapter, verseNumber, verseText } = parsed.data;
 
     const favorite = await prisma.favorite.create({
       data: { userId, book, chapter, verseNumber, verseText },

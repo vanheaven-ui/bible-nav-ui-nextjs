@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
+import {
+  badRequest,
+  favoritePatchSchema,
+  parseJsonBody,
+} from "@/lib/validation";
 
 // Updated Context type for Next.js 15 async dynamic params
 type Context = { params: Promise<{ id: string }> };
@@ -86,12 +91,14 @@ export async function PATCH(req: NextRequest, context: Context) {
   const userId = session.user.id;
 
   try {
-    const body = await req.json();
-    const { verseText } = body;
-
-    if (!verseText || typeof verseText !== "string" || verseText.length > 2000) {
-      return NextResponse.json({ error: "Invalid verseText" }, { status: 400 });
+    const body = await parseJsonBody(req);
+    const parsed = favoritePatchSchema.safeParse(body);
+    if (!parsed.success) {
+      return badRequest(
+        body === null ? "Invalid JSON body" : (parsed.error.issues[0]?.message ?? "Invalid verseText")
+      );
     }
+    const { verseText } = parsed.data;
 
     const updated = await prisma.favorite.updateMany({
       where: { id, userId },
