@@ -2,9 +2,11 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
-import { fetchBibleBooks, SuperSearchBibleBook } from "../../lib/bibleApi";
-
-const OLD_TESTAMENT_COUNT = 39;
+import {
+  fetchBibleBooks,
+  isOldTestamentBook,
+  SuperSearchBibleBook,
+} from "../../lib/bibleApi";
 
 const BooksPage: React.FC = () => {
   const [books, setBooks] = useState<SuperSearchBibleBook[]>([]);
@@ -37,13 +39,11 @@ const BooksPage: React.FC = () => {
   }, []);
 
   const oldTestamentBooks = useMemo(
-    // Corrected to cast b.id to a number
-    () => books.filter((b) => Number(b.id) <= OLD_TESTAMENT_COUNT),
+    () => books.filter((b) => isOldTestamentBook(b.name)),
     [books]
   );
   const newTestamentBooks = useMemo(
-    // Corrected to cast b.id to a number
-    () => books.filter((b) => Number(b.id) > OLD_TESTAMENT_COUNT),
+    () => books.filter((b) => !isOldTestamentBook(b.name)),
     [books]
   );
 

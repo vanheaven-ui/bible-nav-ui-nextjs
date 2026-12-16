@@ -18,7 +18,7 @@ Goal: patch known vulnerabilities, fix real bugs, remove dead weight. No visual 
 - **Out of scope**: app logic, UI, Prisma schema.
 - **Done when**: `pnpm audit` shows 0 critical in `next`/`next-auth`; `pnpm lint && pnpm typecheck && pnpm build` pass.
 
-### 0.2 `phase-0/api-hardening` — implemented, pending review/merge
+### 0.2 `phase-0/api-hardening` ✅ merged
 - **Scope**: `src/app/api/**` only.
 - Add **zod** (approved) validation to all POST/PATCH bodies: favorites, notes, signup, ai. Type-check `chapter`/`verseNumber`/`verse` as integers with NaN guards. Cap note `content` structure (array of slate nodes, max depth/size).
 - Add a simple in-memory or Upstash-free rate limit for `/api/ai` and `/api/signup` (per-IP, e.g. 10 req/min) — keep it dependency-free.
@@ -26,7 +26,7 @@ Goal: patch known vulnerabilities, fix real bugs, remove dead weight. No visual 
 - **Out of scope**: auth flow changes, schema migrations.
 - **Done when**: malformed bodies return 400 not 500; AI endpoint rejects >N requests/min; existing happy paths still work.
 
-### 0.3 `phase-0/bugfixes-and-cleanup`
+### 0.3 `phase-0/bugfixes-and-cleanup` — implemented, pending review/merge
 - **Scope**: `src/hooks/useVerse.ts`, `src/lib/bibleApi.ts`, `src/components/VerseItem.tsx` (delete), `src/lib/backendApi.ts` (remove dead auth helpers), `scripts/sync-google-users.js` (delete duplicate), `src/app/books/page.tsx` (OT/NT split), `src/app/globals.css` + `layout.tsx` (font conflict).
 - Pass the abort signal through `fetchVerseOfTheDay`; fix the reference regex to handle multi-word books ("1 Corinthians 13:4", "Song of Solomon"); delete `VerseItem.tsx`, dead `loginUser`/`signupUser`/`AuthResponse` code, stale `.js` script; resolve the Inter/Montserrat conflict (keep Montserrat); make OT/NT classification not depend on `Number(id)` **[verify API id shape first — if unverifiable, sort by canonical book order list]**.
 - **Out of scope**: UI redesign. (Chapter-page guest access moved to 0.4.)

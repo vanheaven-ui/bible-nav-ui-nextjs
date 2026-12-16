@@ -122,9 +122,55 @@ async function fetchJson<T>(
       throw new Error(`Fetch failed: ${response.status} ${response.statusText}`);
     return (await response.json()) as T;
   } catch (error) {
+    // Caller-initiated aborts (unmount/refresh) are expected — stay quiet.
+    if (signal?.aborted) return null;
     console.error("Fetch error:", error);
     return null;
   }
+}
+
+// ---------- Canonical book order (matches Bible SuperSearch API names) ----------
+export const BOOK_ORDER = [
+  "Genesis", "Exodus", "Leviticus", "Numbers", "Deuteronomy", "Joshua",
+  "Judges", "Ruth", "1 Samuel", "2 Samuel", "1 Kings", "2 Kings",
+  "1 Chronicles", "2 Chronicles", "Ezra", "Nehemiah", "Esther", "Job",
+  "Psalms", "Proverbs", "Ecclesiastes", "Song of Solomon", "Isaiah",
+  "Jeremiah", "Lamentations", "Ezekiel", "Daniel", "Hosea", "Joel", "Amos",
+  "Obadiah", "Jonah", "Micah", "Nahum", "Habakkuk", "Zephaniah", "Haggai",
+  "Zechariah", "Malachi",
+  "Matthew", "Mark", "Luke", "John", "Acts", "Romans", "1 Corinthians",
+  "2 Corinthians", "Galatians", "Ephesians", "Philippians", "Colossians",
+  "1 Thessalonians", "2 Thessalonians", "1 Timothy", "2 Timothy", "Titus",
+  "Philemon", "Hebrews", "James", "1 Peter", "2 Peter", "1 John", "2 John",
+  "3 John", "Jude", "Revelation",
+] as const;
+
+const BOOK_INDEX = new Map(BOOK_ORDER.map((name, i) => [name.toLowerCase(), i]));
+
+export function isOldTestamentBook(name: string): boolean {
+  const idx = BOOK_INDEX.get(name.trim().toLowerCase());
+  // Unknown names sort to the New Testament side rather than relying on API ids.
+  return idx !== undefined && idx < 39;
+}
+
+// ---------- Reference detection ----------
+// Matches "<book name> <chapter>[:<verse>]" for every canonical book, plus a
+// few common aliases. Multi-word books ("1 Corinthians", "Song of Solomon")
+// are handled because the alternation contains the full names.
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const BOOK_ALIASES = ["Psalm", "Psalms", "Song of Songs"];
+// Aliases that bible-api.com won't resolve on its own → canonical name.
+const REFERENCE_ALIASES: Record<string, string> = {
+  psalm: "Psalms",
+  "song of songs": "Song of Solomon",
+};
+const REFERENCE_PATTERN = new RegExp(
+  `^(?:${[...BOOK_ORDER, ...BOOK_ALIASES].map(escapeRe).join("|")})\\s+\\d+(?::\\d+)?$`,
+  "i"
+);
+
+export function isBibleReference(query: string): boolean {
+  return REFERENCE_PATTERN.test(query.trim());
 }
 
 // ---------- Static Book Short Names ----------
@@ -200,9 +246,11 @@ const bookShortNames: Record<string, string> = {
 // ---------- API Functions ----------
 
 // Verse of the Day
-export async function fetchVerseOfTheDay(): Promise<VerseOfTheDay | null> {
+export async function fetchVerseOfTheDay(
+  signal?: AbortSignal
+): Promise<VerseOfTheDay | null> {
   // Revalidate once per day (86400s)
-  return fetchJson<VerseOfTheDay>(VERSE_OF_THE_DAY_API_URL, 86400);
+  return fetchJson<VerseOfTheDay>(VERSE_OF_THE_DAY_API_URL, 86400, signal);
 }
 
 // Fetch Bible Verse by reference
@@ -290,13 +338,13 @@ export async function searchBibleVerses(
 ): Promise<SearchResult[]> {
   const trimmed = query.trim();
 
-  // Detect reference (e.g., "John 3:16" or "Psalm 23")
-  const refPattern = /^[1-3]?\s?[A-Za-z]+\s?\d+(:\d+)?$/;
-  const isReference = refPattern.test(trimmed);
+  // Detect reference (e.g., "John 3:16", "1 Corinthians 13:4", "Psalm 23")
+  const isReference = isBibleReference(trimmed);
 
   if (isReference) {
+    const reference = REFERENCE_ALIASES[trimmed.toLowerCase()] ?? trimmed;
     const data = await fetchJson<BibleApiSearchResponse>(
-      `${BIBLE_API_BASE_URL}${encodeURIComponent(trimmed)}?translation=${version}`,
+      `${BIBLE_API_BASE_URL}${encodeURIComponent(reference)}?translation=${version}`,
       0 // no cache for search results
     );
     return (
