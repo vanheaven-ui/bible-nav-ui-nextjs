@@ -56,6 +56,9 @@ const slateContentArray = z
   .max(MAX_SLATE_NODES)
   .refine((nodes) => maxDepth(nodes) <= MAX_SLATE_DEPTH, {
     message: "Note content is too deeply nested",
+  })
+  .refine((nodes) => JSON.stringify(nodes).length <= MAX_CONTENT_CHARS, {
+    message: "Note content too large",
   });
 
 export const noteContentSchema = z.union([slateContentString, slateContentArray]);

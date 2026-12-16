@@ -7,6 +7,7 @@ interface Bucket {
 }
 
 const buckets = new Map<string, Bucket>();
+const MAX_BUCKETS = 10_000;
 
 // Periodically drop expired buckets so the map doesn't grow unbounded.
 const SWEEP_INTERVAL_MS = 5 * 60 * 1000;
@@ -35,6 +36,17 @@ export function rateLimit(
 
   const bucket = buckets.get(key);
   if (!bucket || bucket.resetAt <= now) {
+    if (buckets.size >= MAX_BUCKETS) {
+      // Evict expired buckets first, then oldest (Map preserves insertion order).
+      for (const [k, b] of buckets) {
+        if (b.resetAt <= now) buckets.delete(k);
+      }
+      while (buckets.size >= MAX_BUCKETS) {
+        const oldest = buckets.keys().next().value;
+        if (oldest === undefined) break;
+        buckets.delete(oldest);
+      }
+    }
     buckets.set(key, { count: 1, resetAt: now + windowMs });
     return { ok: true };
   }
@@ -51,6 +63,10 @@ export function rateLimit(
 }
 
 export function clientIp(req: Request): string {
+  // x-vercel-forwarded-for is set by the Vercel edge; on other hosts the
+  // leftmost x-forwarded-for is client-controllable, so treat it as best-effort.
+  const vercel = req.headers.get("x-vercel-forwarded-for");
+  if (vercel) return vercel.split(",")[0].trim();
   const forwarded = req.headers.get("x-forwarded-for");
   if (forwarded) return forwarded.split(",")[0].trim();
   return req.headers.get("x-real-ip") ?? "unknown";

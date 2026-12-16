@@ -11,9 +11,14 @@ Branch: phase-0/api-hardening   (base: develop)
 - `/api/ai` and `/api/signup`: rate limited per IP; consistent `{ error }` shape; 429 + Retry-After.
 - favorites POST/PATCH, notes POST/PATCH, signup POST: zod-validated; integer checks
   with NaN guards on chapter/verseNumber/verse; note content capped (Slate node
-  array: ≤500 nodes, depth ≤10, ≤50 KB, string or array form accepted).
+  array: ≤500 nodes, depth ≤10, serialized ≤50 KB for both string and array
+  forms — array form matches the string cap).
 - GET favorites/notes: query params parsed via `intParam` — bad values ignored
   instead of producing Prisma 500s.
+- `[id]` routes: all 500 responses return generic `{ error: "Internal server error" }`
+  (no `error.message` leakage) across GET/DELETE/PATCH in favorites and notes.
+- Rate limiter: hard cap of 10,000 buckets (expired-then-oldest eviction) and
+  `clientIp` prefers `x-vercel-forwarded-for` with a self-hosting caveat comment.
 - `zod` added (approved). PLAN.md: 0.1 marked merged, 0.2 marked implemented.
 
 ## Verification
@@ -33,8 +38,9 @@ Branch: phase-0/api-hardening   (base: develop)
 
 ## Notes for reviewer
 
-- Rate limiter is in-memory per instance — resets on cold start and doesn't
-  coordinate across instances (fine for current deploy; Redis if we scale).
+- Rate limiter is in-memory per instance — resets on cold start, doesn't
+  coordinate across instances, and `x-forwarded-for` is client-controllable
+  off-Vercel (documented in code); Redis if we scale.
 - Note `content` accepts both the client's JSON-string form and raw arrays;
   arrays are normalized to strings to match `NoteCard`'s `JSON.parse`.
 - Auth flow untouched; no schema changes.
