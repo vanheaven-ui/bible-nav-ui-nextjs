@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
+import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { fetchBibleChapter, Verse } from "@/lib/bibleApi";
@@ -66,12 +67,17 @@ const ChapterVersesPage: React.FC = () => {
     null
   );
   const [highlightVerse, setHighlightVerse] = useState<number | null>(null);
+  const [signInPrompt, setSignInPrompt] = useState<{
+    verse: number;
+    action: "favorite" | "note";
+  } | null>(null);
 
   const verseRefs = useRef<Record<number, HTMLDivElement | null>>({});
 
-  // Load chapter, favorites, and notes after session is authenticated
+  // Load chapter for everyone; favorites/notes only when a session exists.
+  // Guests wait only for the session check ("loading"), never for auth.
   useEffect(() => {
-    if (status !== "authenticated") return; // wait for auth
+    if (status === "loading") return;
 
     const loadData = async () => {
       setLoading(true);
@@ -136,7 +142,10 @@ const ChapterVersesPage: React.FC = () => {
 
   const toggleFavorite = useCallback(
     async (verse: Verse) => {
-      if (!session) return;
+      if (!session) {
+        setSignInPrompt({ verse: verse.verse_number, action: "favorite" });
+        return;
+      }
       setFavoriteLoading(verse.verse_number);
 
       const existingFav = favorites.find(
@@ -188,6 +197,13 @@ const ChapterVersesPage: React.FC = () => {
 
   const handleSaveNote = useCallback(
     async (verseNumber?: number) => {
+      if (!session) {
+        setSignInPrompt({
+          verse: verseNumber ?? selectedVerse?.verse_number ?? 0,
+          action: "note",
+        });
+        return;
+      }
       const verse = verseNumber
         ? chapter?.verses.find((v) => v.verse_number === verseNumber)
         : selectedVerse;
@@ -229,7 +245,7 @@ const ChapterVersesPage: React.FC = () => {
         setSaveLoading(false);
       }
     },
-    [currentNoteContent, selectedVerse, chapter, decodedBookName, chapterNum]
+    [currentNoteContent, selectedVerse, chapter, decodedBookName, chapterNum, session]
   );
 
   const handleDeleteNote = useCallback(async (noteId: string) => {
@@ -246,6 +262,39 @@ const ChapterVersesPage: React.FC = () => {
       setDeleteLoading(null);
     }
   }, []);
+
+  // Inline sign-in prompt shown next to the control the guest tried to use.
+  const renderSignInPrompt = (
+    verseNumber: number,
+    action: "favorite" | "note"
+  ) =>
+    signInPrompt?.verse === verseNumber &&
+    signInPrompt.action === action &&
+    !session ? (
+      <div
+        role="alert"
+        onClick={(e) => e.stopPropagation()}
+        className="mt-2 flex items-center gap-2 rounded-lg border border-[#d4af37]/50 bg-[#fdf6e3] px-2 py-1.5"
+      >
+        <span className="text-xs text-[#495057]">Sign in to save</span>
+        <Link
+          href="/login"
+          className="rounded text-xs font-semibold text-[#a4161a] underline underline-offset-2 hover:text-[#822121] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#a4161a]"
+        >
+          Sign in
+        </Link>
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            setSignInPrompt(null);
+          }}
+          aria-label="Dismiss sign-in prompt"
+          className="ml-auto rounded p-0.5 text-[#6b705c] hover:text-[#a4161a] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#a4161a]"
+        >
+          ✕
+        </button>
+      </div>
+    ) : null;
 
   return (
     <div className="relative min-h-screen flex text-[#495057]">
@@ -361,6 +410,8 @@ const ChapterVersesPage: React.FC = () => {
                         </div>
                       </div>
 
+                      {renderSignInPrompt(verse.verse_number, "favorite")}
+
                       <p>{verse.text}</p>
 
                       {/* Inline Note Previews */}
@@ -385,6 +436,8 @@ const ChapterVersesPage: React.FC = () => {
                             deleteLoading={deleteLoading === note.id}
                           />
                         ))}
+
+                        {renderSignInPrompt(verse.verse_number, "note")}
 
                         {mobileEditingVerse === verse.verse_number ? (
                           <div
@@ -433,6 +486,13 @@ const ChapterVersesPage: React.FC = () => {
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
+                              if (!session) {
+                                setSignInPrompt({
+                                  verse: verse.verse_number,
+                                  action: "note",
+                                });
+                                return;
+                              }
                               setMobileEditingVerse(verse.verse_number);
                               setSelectedVerse(null);
                             }}
@@ -482,6 +542,8 @@ const ChapterVersesPage: React.FC = () => {
                     />
                   ))}
 
+                  {renderSignInPrompt(selectedVerse.verse_number, "note")}
+
                   {isEditing ? (
                     <div className="space-y-2">
                       <NoteEditor
@@ -517,7 +579,16 @@ const ChapterVersesPage: React.FC = () => {
                     </div>
                   ) : (
                     <button
-                      onClick={() => setIsEditing(true)}
+                      onClick={() => {
+                        if (!session) {
+                          setSignInPrompt({
+                            verse: selectedVerse.verse_number,
+                            action: "note",
+                          });
+                          return;
+                        }
+                        setIsEditing(true);
+                      }}
                       className="px-3 py-1 bg-[#a4161a] text-white rounded-lg text-sm w-full"
                     >
                       + Add Note

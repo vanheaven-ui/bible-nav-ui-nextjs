@@ -26,14 +26,14 @@ Goal: patch known vulnerabilities, fix real bugs, remove dead weight. No visual 
 - **Out of scope**: auth flow changes, schema migrations.
 - **Done when**: malformed bodies return 400 not 500; AI endpoint rejects >N requests/min; existing happy paths still work.
 
-### 0.3 `phase-0/bugfixes-and-cleanup` — implemented, pending review/merge
+### 0.3 `phase-0/bugfixes-and-cleanup` ✅ merged
 - **Scope**: `src/hooks/useVerse.ts`, `src/lib/bibleApi.ts`, `src/components/VerseItem.tsx` (delete), `src/lib/backendApi.ts` (remove dead auth helpers), `scripts/sync-google-users.js` (delete duplicate), `src/app/books/page.tsx` (OT/NT split), `src/app/globals.css` + `layout.tsx` (font conflict).
 - Pass the abort signal through `fetchVerseOfTheDay`; fix the reference regex to handle multi-word books ("1 Corinthians 13:4", "Song of Solomon"); delete `VerseItem.tsx`, dead `loginUser`/`signupUser`/`AuthResponse` code, stale `.js` script; resolve the Inter/Montserrat conflict (keep Montserrat); make OT/NT classification not depend on `Number(id)` **[verify API id shape first — if unverifiable, sort by canonical book order list]**.
 - **Out of scope**: UI redesign. (Chapter-page guest access moved to 0.4.)
 - **Done when**: lint/typecheck pass; search for "1 Corinthians 13:4" routes to reference lookup; no unused exports remain.
 - **Note**: this PR adds the first real tests — **vitest is approved here** as a devDependency (replaces the temporary `test` placeholder script from 0.1).
 
-### 0.4 `phase-0/guest-chapter-read`
+### 0.4 `phase-0/guest-chapter-read` — implemented, pending review/merge
 - **Scope**: `src/app/books/[bookName]/[chapterNumber]/page.tsx` only.
 - Remove the `status !== "authenticated"` early return so guests can read chapters; fetch favorites/notes only when a session exists; prompt sign-in (inline, not `alert()`) when a guest tries to favorite or annotate.
 - Small PR — run right after 0.3. This is the biggest portfolio risk (guests currently see an infinite spinner), so it does not wait for Phase 1.
