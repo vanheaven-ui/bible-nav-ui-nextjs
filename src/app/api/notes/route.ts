@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import {
+  badRequest,
+  intParam,
+  noteCreateSchema,
+  parseJsonBody,
+} from "@/lib/validation";
 
 // -------------------------------------------------------------
 // GET: Fetch notes with optional filters and pagination
@@ -17,15 +23,14 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
 
     const book = searchParams.get("book") ?? undefined;
-    const chapter = searchParams.get("chapter")
-      ? Number(searchParams.get("chapter"))
-      : undefined;
-    const verse = searchParams.get("verse")
-      ? Number(searchParams.get("verse"))
-      : undefined;
+    const chapter = intParam(searchParams.get("chapter"));
+    const verse = intParam(searchParams.get("verse"));
 
-    const page = Math.max(1, Number(searchParams.get("page") ?? "1"));
-    const limit = Math.min(100, Math.max(1, Number(searchParams.get("limit") ?? "50")));
+    const page = Math.max(1, intParam(searchParams.get("page")) ?? 1);
+    const limit = Math.min(
+      100,
+      Math.max(1, intParam(searchParams.get("limit")) ?? 50)
+    );
     const skip = (page - 1) * limit;
 
     const where = {
@@ -69,32 +74,22 @@ export async function POST(req: NextRequest) {
 
   try {
     const userId = session.user.id;
-    const body = await req.json();
-    const { book, chapter, verse, content } = body;
-
-    if (!book || !chapter || !verse || !content) {
-      return NextResponse.json(
-        { error: "Missing required fields" },
-        { status: 400 }
+    const body = await parseJsonBody(req);
+    const parsed = noteCreateSchema.safeParse(body);
+    if (!parsed.success) {
+      return badRequest(
+        body === null ? "Invalid JSON body" : (parsed.error.issues[0]?.message ?? "Invalid request body")
       );
     }
-
-    if (typeof book !== "string" || book.length > 50) {
-      return NextResponse.json({ error: "Invalid book name" }, { status: 400 });
-    }
-
-    const contentStr = JSON.stringify(content);
-    if (contentStr.length > 50000) {
-      return NextResponse.json({ error: "Note content too large" }, { status: 400 });
-    }
+    const { book, chapter, verse, content } = parsed.data;
 
     const note = await prisma.note.create({
       data: {
         userId,
         book,
-        chapter: Number(chapter),
-        verse: Number(verse),
-        content,
+        chapter,
+        verse,
+        content: typeof content === "string" ? content : JSON.stringify(content),
       },
     });
 

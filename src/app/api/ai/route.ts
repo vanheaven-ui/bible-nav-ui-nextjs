@@ -1,6 +1,13 @@
 import { NextResponse } from "next/server";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { auth } from "@/lib/auth";
+import { clientIp, rateLimit } from "@/lib/rateLimit";
+import {
+  aiPromptSchema,
+  badRequest,
+  parseJsonBody,
+  tooManyRequests,
+} from "@/lib/validation";
 
 const SYSTEM_INSTRUCTION =
   "You are a helpful and knowledgeable Bible expert. Your purpose is to answer user questions about the Bible concisely and accurately. Use your deep understanding of biblical texts, characters, and theological concepts to provide helpful and insightful responses. Please format your responses clearly using markdown.";
@@ -19,22 +26,20 @@ export async function POST(req: Request) {
     );
   }
 
+  const limit = rateLimit(`ai:${clientIp(req)}`);
+  if (!limit.ok) {
+    return tooManyRequests(limit.retryAfterSeconds ?? 60);
+  }
+
   try {
-    const { prompt } = await req.json();
-
-    if (!prompt || typeof prompt !== "string") {
-      return NextResponse.json(
-        { error: "Invalid or missing prompt." },
-        { status: 400 }
+    const body = await parseJsonBody(req);
+    const parsed = aiPromptSchema.safeParse(body);
+    if (!parsed.success) {
+      return badRequest(
+        body === null ? "Invalid JSON body" : (parsed.error.issues[0]?.message ?? "Invalid or missing prompt.")
       );
     }
-
-    if (prompt.length > 2000) {
-      return NextResponse.json(
-        { error: "Prompt too long (max 2000 characters)." },
-        { status: 400 }
-      );
-    }
+    const { prompt } = parsed.data;
 
     const genAI = new GoogleGenerativeAI(geminiAPIKey);
     const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
