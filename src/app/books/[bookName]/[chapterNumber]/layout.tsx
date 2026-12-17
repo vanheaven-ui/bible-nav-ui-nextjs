@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { BOOK_ORDER } from "@/lib/bibleApi";
+import { BOOK_CHAPTERS, BOOK_ORDER } from "@/lib/bibleApi";
 import { siteUrl } from "@/lib/siteUrl";
 
 interface Props {
@@ -21,9 +21,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const chapter = decodeParam(chapterNumber);
   const url = `${siteUrl()}/books/${encodeURIComponent(book)}/${encodeURIComponent(chapter)}`;
   const isKnown = BOOK_ORDER.includes(book as (typeof BOOK_ORDER)[number]);
+  const chapterNum = Number(chapter);
+  const isValidChapter =
+    isKnown &&
+    Number.isInteger(chapterNum) &&
+    chapterNum >= 1 &&
+    chapterNum <= (BOOK_CHAPTERS[book] ?? 0);
 
   return {
     title: `${book} ${chapter}`,
+    ...(isValidChapter ? {} : { robots: { index: false, follow: false } }),
     description: isKnown
       ? `Read ${book} chapter ${chapter} online free. Every verse, plus favorites, notes and AI study tools.`
       : `Read ${book} ${chapter} free on Bible Nav.`,
