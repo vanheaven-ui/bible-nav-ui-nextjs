@@ -124,7 +124,7 @@ const LoginPage: React.FC = () => {
       {/* Background */}
       <div
         className="absolute inset-0 -z-20 bg-cover bg-center"
-        style={{ backgroundImage: "url('/images/parchment-bg.png')" }}
+        style={{ backgroundImage: "url('/images/parchment-bg.webp')" }}
       />
       <div className="absolute inset-0 -z-10 bg-[#f9f5e7]/80" />
       <div className="absolute left-1/3 top-1/4 h-[30vw] w-[30vw] rounded-full bg-[#d4af37]/20 blur-[120px] -z-0" />

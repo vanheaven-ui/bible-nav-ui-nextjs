@@ -58,7 +58,7 @@ export default function RootLayout({
       <body className={`${montserrat.variable} ${montserrat.className} min-h-screen relative`}>
         <div
           className="absolute inset-0 z-0 bg-cover bg-center bg-fixed"
-          style={{ backgroundImage: "url('/nav-bg.jpg')" }}
+          style={{ backgroundImage: "url('/nav-bg.webp')" }}
         >
           <div className="absolute inset-0 bg-black opacity-20"></div>
         </div>

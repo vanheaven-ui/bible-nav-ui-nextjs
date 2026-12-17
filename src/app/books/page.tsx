@@ -72,7 +72,7 @@ const BooksPage = async () => {
       {/* Hero Background */}
       <div
         className="absolute inset-0 -z-20 bg-cover bg-center"
-        style={{ backgroundImage: "url('/images/parchment-bg.png')" }}
+        style={{ backgroundImage: "url('/images/parchment-bg.webp')" }}
       />
       <div className="absolute inset-0 -z-10 bg-gradient-to-b from-[#f9f5e7]/90 to-[#f9f5e7]/70"></div>
 

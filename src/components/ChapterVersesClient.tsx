@@ -267,7 +267,7 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
     <div className="relative min-h-screen flex text-[#495057]">
       <div
         className="absolute inset-0 -z-20 bg-cover bg-center"
-        style={{ backgroundImage: "url('/images/parchment-bg.png')" }}
+        style={{ backgroundImage: "url('/images/parchment-bg.webp')" }}
       />
       <div className="absolute inset-0 -z-10 bg-[#f9f5e7]/85" />
 

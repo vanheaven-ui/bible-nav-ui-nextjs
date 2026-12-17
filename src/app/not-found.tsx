@@ -13,7 +13,7 @@ const NotFoundPage: React.FC = () => {
       {/* Background parchment and soft glows (Consistent Theme) */}
       <div
         className="absolute inset-0 -z-20 bg-cover bg-center"
-        style={{ backgroundImage: "url('/images/parchment-bg.png')" }}
+        style={{ backgroundImage: "url('/images/parchment-bg.webp')" }}
       />
       <div className="absolute inset-0 -z-10 bg-[#f9f5e7]/85" />
       <div className="absolute top-1/4 left-1/4 w-[35vw] h-[35vw] rounded-full bg-[#d4af37]/20 blur-[150px] -z-0"></div>
