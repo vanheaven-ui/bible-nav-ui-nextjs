@@ -23,6 +23,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   return {
     title: isKnown ? `${book} — All Chapters` : book,
+    ...(isKnown ? {} : { robots: { index: false, follow: false } }),
     description: isKnown
       ? `Read ${book} online free. Browse all ${chapters} chapters and every verse, save favorites and notes, and study with AI.`
       : `Read ${book} online free on Bible Nav.`,

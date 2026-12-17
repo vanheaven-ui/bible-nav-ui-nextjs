@@ -46,14 +46,15 @@ Goal: patch known vulnerabilities, fix real bugs, remove dead weight. No visual 
 
 Goal: pages render on the server, are indexable, and load fast. Biggest portfolio-visible win.
 
-### 1.1 `phase-1/seo-foundation` — implemented, pending review/merge
+### 1.1 `phase-1/seo-foundation` — merged
 - **Scope**: `src/app/layout.tsx`, new `sitemap.ts`, `robots.ts`, `manifest.ts`, `icon.svg`, per-route `generateMetadata` for `books/[bookName]` and `books/[bookName]/[chapterNumber]` (via small server `layout.tsx` files — pages stay client components), JSON-LD (`Book`/`Chapter` only — verse-level markup waits for 1.2) on chapter pages, `.env.example` (`NEXT_PUBLIC_SITE_URL`, falls back to `VERCEL_PROJECT_PRODUCTION_URL` then localhost), `noindex` on `/favorites`.
 - Title template (`%s · Bible Nav`), real description/keywords, OG + Twitter metadata, canonical URLs.
 - **Out of scope**: converting pages to server components (1.2), visual changes.
 - **Done when**: view-source shows per-page titles/descriptions; `sitemap.xml` lists book/chapter URLs; Rich Results test shows no errors.
 
-### 1.2 `phase-1/server-components`
+### 1.2 `phase-1/server-components` — implemented (books/book/chapter), pending review/merge
 - **Scope**: `src/app/page.tsx`, `books/page.tsx`, `books/[bookName]/page.tsx`, `books/[bookName]/[chapterNumber]/page.tsx`, `search/page.tsx` + new `loading.tsx`/`error.tsx` boundaries.
+- **Split**: this PR covers `books/page.tsx`, `books/[bookName]/page.tsx`, `books/[bookName]/[chapterNumber]/page.tsx` + loading/error boundaries for the books segments. Homepage (`page.tsx`) and `search/page.tsx` conversion moved to follow-up branch `phase-1/server-components-2` (size cap).
 - Move data fetching server-side (fetch with `revalidate`; Bible APIs already cached 12h). Keep interactive parts (favorites, notes, verse panel, AI drawer) as small client islands.
 - Guest chapter reading was fixed in 0.4 — preserve that behavior while converting.
 - **Out of scope**: notes/favorites feature changes, design changes.
