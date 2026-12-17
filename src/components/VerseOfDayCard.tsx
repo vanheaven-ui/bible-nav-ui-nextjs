@@ -2,9 +2,14 @@
 
 import React, { useState, useCallback } from "react";
 import useVerse from "@/hooks/useVerse";
+import type { VerseDetails } from "@/lib/bibleApi";
 
-const VerseOfDayCard: React.FC = () => {
-  const { verseData, loading, error, refreshVerse } = useVerse();
+interface VerseOfDayCardProps {
+  initialVerse: VerseDetails;
+}
+
+const VerseOfDayCard: React.FC<VerseOfDayCardProps> = ({ initialVerse }) => {
+  const { verseData, loading, error, refreshVerse } = useVerse(initialVerse);
   // State to control the unique candle flicker animation
   const [isFlickering, setIsFlickering] = useState(false);
 

@@ -2,8 +2,13 @@ import React from "react";
 import PageBackground from "@/components/PageBackground";
 import VerseOfDayCard from "@/components/VerseOfDayCard";
 import HomeFeatures from "@/components/HomeFeatures";
+import { fetchVerseOfTheDayServer } from "@/lib/bibleApi";
 
-const HomePage = () => {
+const HomePage = async () => {
+  // Server-fetched with daily revalidate + static fallback — the verse is in
+  // the HTML and the client never fetches on first load.
+  const verse = await fetchVerseOfTheDayServer();
+
   return (
     <div className="relative min-h-screen flex flex-col overflow-hidden text-[#2d2a26]">
       <PageBackground />
@@ -23,7 +28,7 @@ const HomePage = () => {
         </header>
 
         {/* Right side: Verse of the Day (client island — SSR'd in 1.3) */}
-        <VerseOfDayCard />
+        <VerseOfDayCard initialVerse={verse} />
       </main>
 
       <HomeFeatures />
