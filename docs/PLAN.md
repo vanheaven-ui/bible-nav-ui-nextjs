@@ -33,7 +33,7 @@ Goal: patch known vulnerabilities, fix real bugs, remove dead weight. No visual 
 - **Done when**: lint/typecheck pass; search for "1 Corinthians 13:4" routes to reference lookup; no unused exports remain.
 - **Note**: this PR adds the first real tests — **vitest is approved here** as a devDependency (replaces the temporary `test` placeholder script from 0.1).
 
-### 0.4 `phase-0/guest-chapter-read` — implemented, pending review/merge
+### 0.4 `phase-0/guest-chapter-read` — merged
 - **Scope**: `src/app/books/[bookName]/[chapterNumber]/page.tsx` only.
 - Remove the `status !== "authenticated"` early return so guests can read chapters; fetch favorites/notes only when a session exists; prompt sign-in (inline, not `alert()`) when a guest tries to favorite or annotate.
 - Small PR — run right after 0.3. This is the biggest portfolio risk (guests currently see an infinite spinner), so it does not wait for Phase 1.
@@ -46,8 +46,8 @@ Goal: patch known vulnerabilities, fix real bugs, remove dead weight. No visual 
 
 Goal: pages render on the server, are indexable, and load fast. Biggest portfolio-visible win.
 
-### 1.1 `phase-1/seo-foundation`
-- **Scope**: `src/app/layout.tsx`, new `sitemap.ts`, `robots.ts`, `manifest.ts`, `icon.svg`, per-route `generateMetadata` for `books/[bookName]` and `books/[bookName]/[chapterNumber]`, JSON-LD (`Book`/`Chapter`/`Verse`) on chapter pages.
+### 1.1 `phase-1/seo-foundation` — implemented, pending review/merge
+- **Scope**: `src/app/layout.tsx`, new `sitemap.ts`, `robots.ts`, `manifest.ts`, `icon.svg`, per-route `generateMetadata` for `books/[bookName]` and `books/[bookName]/[chapterNumber]` (via small server `layout.tsx` files — pages stay client components), JSON-LD (`Book`/`Chapter` only — verse-level markup waits for 1.2) on chapter pages, `.env.example` (`NEXT_PUBLIC_SITE_URL`, falls back to `VERCEL_PROJECT_PRODUCTION_URL` then localhost), `noindex` on `/favorites`.
 - Title template (`%s · Bible Nav`), real description/keywords, OG + Twitter metadata, canonical URLs.
 - **Out of scope**: converting pages to server components (1.2), visual changes.
 - **Done when**: view-source shows per-page titles/descriptions; `sitemap.xml` lists book/chapter URLs; Rich Results test shows no errors.
