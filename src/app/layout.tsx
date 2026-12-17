@@ -6,14 +6,45 @@ import Footer from "@/components/Footer";
 import BackButton from "@/components/BackButton";
 import ClientAuthWrapper from "@/components/ClientAuthWrapper";
 import AIChatDrawer from "@/components/AiChatDrawer";
+import { siteUrl } from "@/lib/siteUrl";
 
-const montserrat = Montserrat({ subsets: ["latin"] });
+const montserrat = Montserrat({
+  subsets: ["latin"],
+  variable: "--font-montserrat",
+});
 
 export const metadata: Metadata = {
-  title: "Bible Nav",
-  description: "Navigate the Bible and manage your favorite verses.",
-  icons: {
-    icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📜</text></svg>",
+  metadataBase: new URL(siteUrl()),
+  title: {
+    default: "Bible Nav — Read, Search & Study the Bible",
+    template: "%s · Bible Nav",
+  },
+  description:
+    "Bible Nav is a free Bible reading and study app. Browse all 66 books and every chapter and verse, search by reference or keyword, save favorites and notes, get a daily verse, and explore scripture with an AI study assistant.",
+  keywords: [
+    "bible",
+    "bible reader",
+    "bible search",
+    "daily verse",
+    "bible study",
+    "scripture",
+    "holy bible online",
+    "bible verses",
+    "AI bible study",
+  ],
+  openGraph: {
+    type: "website",
+    locale: "en_US",
+    siteName: "Bible Nav",
+    title: "Bible Nav — Read, Search & Study the Bible",
+    description:
+      "Browse every book, chapter and verse. Search scripture, save favorites and notes, and study with AI.",
+  },
+  twitter: {
+    card: "summary",
+    title: "Bible Nav — Read, Search & Study the Bible",
+    description:
+      "Browse every book, chapter and verse. Search scripture, save favorites and notes, and study with AI.",
   },
 };
 
@@ -24,7 +55,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className={`${montserrat.className} min-h-screen relative`}>
+      <body className={`${montserrat.variable} ${montserrat.className} min-h-screen relative`}>
         <div
           className="absolute inset-0 z-0 bg-cover bg-center bg-fixed"
           style={{ backgroundImage: "url('/nav-bg.jpg')" }}
