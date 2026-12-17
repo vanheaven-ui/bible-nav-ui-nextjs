@@ -1,10 +1,16 @@
+import dynamic from "next/dynamic";
 import { notFound } from "next/navigation";
 import {
   BOOK_CHAPTERS,
   BOOK_ORDER,
   fetchBibleChapter,
 } from "@/lib/bibleApi";
-import ChapterVersesClient from "@/components/ChapterVersesClient";
+
+// ssr stays enabled: verse text must remain in the server HTML. The client
+// island (framer-motion, slate editor) loads as a separate chunk.
+const ChapterVersesClient = dynamic(
+  () => import("@/components/ChapterVersesClient")
+);
 
 function decodeParam(value: string): string {
   try {

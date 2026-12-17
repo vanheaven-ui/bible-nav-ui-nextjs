@@ -1,7 +1,10 @@
 import React from "react";
+import dynamic from "next/dynamic";
 import PageBackground from "@/components/PageBackground";
-import SearchExplorer from "@/components/SearchExplorer";
 import { searchBibleVerses, SearchResult } from "@/lib/bibleApi";
+
+// ssr stays enabled: ?q= results must remain in the server HTML.
+const SearchExplorer = dynamic(() => import("@/components/SearchExplorer"));
 
 interface Props {
   searchParams: Promise<{ q?: string | string[] }>;
