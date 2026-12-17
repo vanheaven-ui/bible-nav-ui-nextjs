@@ -52,9 +52,9 @@ Goal: pages render on the server, are indexable, and load fast. Biggest portfoli
 - **Out of scope**: converting pages to server components (1.2), visual changes.
 - **Done when**: view-source shows per-page titles/descriptions; `sitemap.xml` lists book/chapter URLs; Rich Results test shows no errors.
 
-### 1.2 `phase-1/server-components` — implemented (books/book/chapter), pending review/merge
+### 1.2 `phase-1/server-components` + `phase-1/server-components-2` — implemented, pending review/merge
 - **Scope**: `src/app/page.tsx`, `books/page.tsx`, `books/[bookName]/page.tsx`, `books/[bookName]/[chapterNumber]/page.tsx`, `search/page.tsx` + new `loading.tsx`/`error.tsx` boundaries.
-- **Split**: this PR covers `books/page.tsx`, `books/[bookName]/page.tsx`, `books/[bookName]/[chapterNumber]/page.tsx` + loading/error boundaries for the books segments. Homepage (`page.tsx`) and `search/page.tsx` conversion moved to follow-up branch `phase-1/server-components-2` (size cap).
+- **Split**: PR 1 covered `books/page.tsx`, `books/[bookName]/page.tsx`, `books/[bookName]/[chapterNumber]/page.tsx` + loading/error boundaries for the books segments. PR 2 (`phase-1/server-components-2`) covers `page.tsx` (verse card + features as client islands) and `search/page.tsx` (server-rendered `?q=` results + `SearchExplorer` island) + search loading/error boundaries.
 - Move data fetching server-side (fetch with `revalidate`; Bible APIs already cached 12h). Keep interactive parts (favorites, notes, verse panel, AI drawer) as small client islands.
 - Guest chapter reading was fixed in 0.4 — preserve that behavior while converting.
 - **Out of scope**: notes/favorites feature changes, design changes.
