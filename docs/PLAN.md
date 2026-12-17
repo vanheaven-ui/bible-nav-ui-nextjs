@@ -60,7 +60,7 @@ Goal: pages render on the server, are indexable, and load fast. Biggest portfoli
 - **Out of scope**: notes/favorites feature changes, design changes.
 - **Done when**: chapter HTML contains verse text without JS; Lighthouse SEO ≥ 95; guests can still read any chapter (0.4 regression check).
 
-### 1.3 `phase-1/verse-of-day-ssr` — implemented, pending review/merge
+### 1.3 `phase-1/verse-of-day-ssr` — merged
 - **Scope**: homepage verse card (`VerseOfDayCard`) + `useVerse`, `bibleApi.ts` server helper + static fallback list, `verseStore` (kept — still used by Navbar's `hasNewVerse`).
 - Render verse-of-day on the server (daily `revalidate`), keep client refresh as progressive enhancement; fix or remove the zustand `verseStore` if it becomes redundant.
 - **Out of scope**: other homepage sections.
@@ -70,9 +70,10 @@ Goal: pages render on the server, are indexable, and load fast. Biggest portfoli
 
 ## Phase 2 — Look & speed
 
-### 2.1 `phase-2/assets-and-images`
+### 2.1 `phase-2/assets-and-images` — implemented, pending review/merge
 - **Scope**: `public/`, image usage.
 - Compress/convert `nav-bg.jpg` (2.7 MB → target < 300 KB, e.g. webp/avif), audit `parchment-bg*.png`, delete unused `background.jpg`/`parchment-bg-2.png`/default Next svgs after confirming, adopt `next/image` for content images.
+- **Result**: `nav-bg.jpg` → `nav-bg.webp` (4032×3024 → 1600×1200, q72, 2.82 MB → 210 KB); `parchment-bg.png` → `parchment-bg.webp` (305 KB → 47 KB). All references updated (all CSS backgrounds — `next/image` N/A, no content images exist). `background.jpg`, `parchment-bg-2.png`, default SVGs were already removed in the workflow PR. `public/` total: 3.13 MB → 256 KB (−92%). One-off optimizer: `scripts/optimize-images.mjs` (uncommitted).
 - **Done when**: total `public/` weight down ≥ 70%; no image > 500 KB unoptimized.
 
 ### 2.2 `phase-2/design-tokens`
