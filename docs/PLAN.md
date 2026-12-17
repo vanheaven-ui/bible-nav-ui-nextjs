@@ -70,7 +70,7 @@ Goal: pages render on the server, are indexable, and load fast. Biggest portfoli
 
 ## Phase 2 — Look & speed
 
-### 2.1 `phase-2/assets-and-images` — implemented, pending review/merge
+### 2.1 `phase-2/assets-and-images` — merged
 - **Scope**: `public/`, image usage.
 - Compress/convert `nav-bg.jpg` (2.7 MB → target < 300 KB, e.g. webp/avif), audit `parchment-bg*.png`, delete unused `background.jpg`/`parchment-bg-2.png`/default Next svgs after confirming, adopt `next/image` for content images.
 - **Result**: `nav-bg.jpg` → `nav-bg.webp` (4032×3024 → 1600×1200, q72, 2.82 MB → 210 KB); `parchment-bg.png` → `parchment-bg.webp` (305 KB → 47 KB). All references updated (all CSS backgrounds — `next/image` N/A, no content images exist). `background.jpg`, `parchment-bg-2.png`, default SVGs were already removed in the workflow PR. `public/` total: 3.13 MB → 256 KB (−92%). One-off optimizer: `scripts/optimize-images.mjs` (uncommitted).
@@ -81,9 +81,10 @@ Goal: pages render on the server, are indexable, and load fast. Biggest portfoli
 - Replace scattered hex literals (`#6b705c`, `#a4161a`, `#d4af37`, `#f9f5e7`…) with Tailwind theme tokens; consistent spacing/radius/shadow scale; fix `font-family` in globals to use the `next/font` variable.
 - **Done when**: no raw hex outside the theme definition; visual diff is intentionally reviewed.
 
-### 2.3 `phase-2/bundle-diet`
+### 2.3 `phase-2/bundle-diet` — implemented, pending review/merge
 - **Scope**: imports, `next.config.ts`.
 - Lazy-load `framer-motion`, `slate`, `react-markdown`, `react-tooltip` via `next/dynamic`; tree-shake lucide icons; remove unused deps (`react-tooltip` if unused, `zustand` persist if dropped).
+- **Result**: `AIChatDrawer` → `next/dynamic` ssr:false (all pages); `AIChat` (react-markdown) dynamic inside drawer, loads on first open; `ChapterVersesClient` + `SearchExplorer` dynamic ssr:true (verse/result HTML preserved); `NoteEditor` (slate-react) dynamic with skeleton fallback. Removed `react-tooltip` + `slate-history` (zero imports). lucide-react already uses named imports (covered by Next optimizePackageImports). Chapter First Load JS 214 → 185 kB.
 - **Done when**: `next build` bundle report shows smaller First Load JS on chapter page; no regression in interactions.
 
 ---

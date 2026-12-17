@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import type { Verse } from "@/lib/bibleApi";
@@ -18,10 +19,21 @@ import { Heart, FileText } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Descendant, Element, Text } from "slate";
 import { VERSE_HIGHLIGHT_DURATION_MS } from "@/lib/constants";
-import NoteEditor from "@/components/NoteEditor";
 import NoteCard from "@/components/NoteCard";
 import Spinner from "@/components/Spinner";
 import NotePreview from "@/components/NotePreview";
+
+// The Slate editor (slate + slate-react) only renders while editing a note —
+// keep it out of the chapter page's initial bundle.
+const NoteEditor = dynamic(() => import("@/components/NoteEditor"), {
+  loading: () => (
+    <div
+      className="h-40 animate-pulse rounded-lg border border-[#6b705c]/20 bg-[#f9f5e7]/80"
+      role="status"
+      aria-label="Loading note editor"
+    />
+  ),
+});
 
 interface ChapterVersesClientProps {
   bookName: string;

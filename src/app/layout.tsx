@@ -5,7 +5,7 @@ import Navbar from "../components/Navbar";
 import Footer from "@/components/Footer";
 import BackButton from "@/components/BackButton";
 import ClientAuthWrapper from "@/components/ClientAuthWrapper";
-import AIChatDrawer from "@/components/AiChatDrawer";
+import AIChatDrawer from "@/components/AiChatDrawerLazy";
 import { siteUrl } from "@/lib/siteUrl";
 
 const montserrat = Montserrat({

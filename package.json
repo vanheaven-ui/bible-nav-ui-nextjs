@@ -26,9 +26,7 @@
     "react": "19.2.9",
     "react-dom": "19.2.9",
     "react-markdown": "^10.1.0",
-    "react-tooltip": "^5.29.1",
     "slate": "^0.117.0",
-    "slate-history": "^0.113.1",
     "slate-react": "^0.117.4",
     "zod": "^4.6.7",
     "zustand": "^5.0.6"

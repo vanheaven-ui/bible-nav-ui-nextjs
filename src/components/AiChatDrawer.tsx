@@ -1,9 +1,13 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
+import dynamic from "next/dynamic";
 import { motion, AnimatePresence } from "framer-motion";
 import { Sparkles, X } from "lucide-react";
-import AIChat from "./AiChat";
+
+// Chat content (react-markdown, askAI) only mounts when the drawer opens —
+// code-split it so it never ships in the initial bundle.
+const AIChat = dynamic(() => import("./AiChat"));
 
 const AIChatDrawer: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
