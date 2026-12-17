@@ -6,9 +6,11 @@ import {
 } from "@/lib/bibleApi";
 import { useVerseStore } from "@/store/verseStore";
 
-const useVerse = () => {
-  const [verseData, setVerseData] = useState<VerseDetails | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
+const useVerse = (initialVerse?: VerseDetails | null) => {
+  const [verseData, setVerseData] = useState<VerseDetails | null>(
+    initialVerse ?? null
+  );
+  const [loading, setLoading] = useState<boolean>(!initialVerse);
   const [error, setError] = useState<string | null>(null);
   const { setLastUpdated, clearNewVerse } = useVerseStore();
 
@@ -19,6 +21,15 @@ const useVerse = () => {
   }, []);
 
   useEffect(() => {
+    // The server already rendered today's verse — no client fetch on first
+    // load. Record it as "seen" (same net effect as a successful first fetch)
+    // so the Navbar new-verse indicator keeps working.
+    if (fetchTrigger === 0 && initialVerse) {
+      clearNewVerse();
+      setLastUpdated(new Date().toISOString().split("T")[0]);
+      return;
+    }
+
     const controller = new AbortController();
 
     const getVerse = async () => {
@@ -75,7 +86,7 @@ const useVerse = () => {
     return () => {
       controller.abort();
     };
-  }, [setLastUpdated, clearNewVerse, fetchTrigger]);
+  }, [setLastUpdated, clearNewVerse, fetchTrigger, initialVerse]);
 
   return { verseData, loading, error, refreshVerse };
 };

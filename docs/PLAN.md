@@ -52,7 +52,7 @@ Goal: pages render on the server, are indexable, and load fast. Biggest portfoli
 - **Out of scope**: converting pages to server components (1.2), visual changes.
 - **Done when**: view-source shows per-page titles/descriptions; `sitemap.xml` lists book/chapter URLs; Rich Results test shows no errors.
 
-### 1.2 `phase-1/server-components` + `phase-1/server-components-2` — implemented, pending review/merge
+### 1.2 `phase-1/server-components` + `phase-1/server-components-2` — merged
 - **Scope**: `src/app/page.tsx`, `books/page.tsx`, `books/[bookName]/page.tsx`, `books/[bookName]/[chapterNumber]/page.tsx`, `search/page.tsx` + new `loading.tsx`/`error.tsx` boundaries.
 - **Split**: PR 1 covered `books/page.tsx`, `books/[bookName]/page.tsx`, `books/[bookName]/[chapterNumber]/page.tsx` + loading/error boundaries for the books segments. PR 2 (`phase-1/server-components-2`) covers `page.tsx` (verse card + features as client islands) and `search/page.tsx` (server-rendered `?q=` results + `SearchExplorer` island) + search loading/error boundaries.
 - Move data fetching server-side (fetch with `revalidate`; Bible APIs already cached 12h). Keep interactive parts (favorites, notes, verse panel, AI drawer) as small client islands.
@@ -60,8 +60,8 @@ Goal: pages render on the server, are indexable, and load fast. Biggest portfoli
 - **Out of scope**: notes/favorites feature changes, design changes.
 - **Done when**: chapter HTML contains verse text without JS; Lighthouse SEO ≥ 95; guests can still read any chapter (0.4 regression check).
 
-### 1.3 `phase-1/verse-of-day-ssr`
-- **Scope**: homepage verse card + `useVerse`.
+### 1.3 `phase-1/verse-of-day-ssr` — implemented, pending review/merge
+- **Scope**: homepage verse card (`VerseOfDayCard`) + `useVerse`, `bibleApi.ts` server helper + static fallback list, `verseStore` (kept — still used by Navbar's `hasNewVerse`).
 - Render verse-of-day on the server (daily `revalidate`), keep client refresh as progressive enhancement; fix or remove the zustand `verseStore` if it becomes redundant.
 - **Out of scope**: other homepage sections.
 - **Done when**: homepage HTML includes today's verse; no client fetch waterfall for it.

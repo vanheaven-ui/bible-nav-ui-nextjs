@@ -106,9 +106,10 @@ interface SuperSearchChapterApiResponse {
 async function fetchJson<T>(
   url: string,
   revalidate = BIBLE_API_CACHE_TTL_S,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  timeoutMs = API_TIMEOUT_MS
 ): Promise<T | null> {
-  const timeout = AbortSignal.timeout(API_TIMEOUT_MS);
+  const timeout = AbortSignal.timeout(timeoutMs);
   const combined = signal
     ? AbortSignal.any([signal, timeout])
     : timeout;
@@ -266,10 +267,76 @@ const bookShortNames: Record<string, string> = {
 
 // Verse of the Day
 export async function fetchVerseOfTheDay(
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  timeoutMs?: number
 ): Promise<VerseOfTheDay | null> {
   // Revalidate once per day (86400s)
-  return fetchJson<VerseOfTheDay>(VERSE_OF_THE_DAY_API_URL, 86400, signal);
+  return fetchJson<VerseOfTheDay>(
+    VERSE_OF_THE_DAY_API_URL,
+    86400,
+    signal,
+    timeoutMs
+  );
+}
+
+// ---------- Verse-of-day fallback ----------
+// The upstream API is occasionally slow/unreachable; the homepage must never
+// show an error on first load, so the server falls back to this static list
+// (public-domain KJV text), picked deterministically by day of year.
+export const VERSE_OF_DAY_FALLBACK: VerseDetails[] = [
+  { text: "For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.", reference: "John 3:16", version: "KJV" },
+  { text: "The LORD is my shepherd; I shall not want.", reference: "Psalm 23:1", version: "KJV" },
+  { text: "Trust in the LORD with all thine heart; and lean not unto thine own understanding. In all thy ways acknowledge him, and he shall direct thy paths.", reference: "Proverbs 3:5-6", version: "KJV" },
+  { text: "For I know the thoughts that I think toward you, saith the LORD, thoughts of peace, and not of evil, to give you an expected end.", reference: "Jeremiah 29:11", version: "KJV" },
+  { text: "I can do all things through Christ which strengtheneth me.", reference: "Philippians 4:13", version: "KJV" },
+  { text: "And we know that all things work together for good to them that love God, to them who are the called according to his purpose.", reference: "Romans 8:28", version: "KJV" },
+  { text: "Thy word is a lamp unto my feet, and a light unto my path.", reference: "Psalm 119:105", version: "KJV" },
+  { text: "But they that wait upon the LORD shall renew their strength; they shall mount up with wings as eagles; they shall run, and not be weary; and they shall walk, and not faint.", reference: "Isaiah 40:31", version: "KJV" },
+  { text: "Come unto me, all ye that labour and are heavy laden, and I will give you rest.", reference: "Matthew 11:28", version: "KJV" },
+  { text: "God is our refuge and strength, a very present help in trouble.", reference: "Psalm 46:1", version: "KJV" },
+  { text: "Peace I leave with you, my peace I give unto you: not as the world giveth, give I unto you. Let not your heart be troubled, neither let it be afraid.", reference: "John 14:27", version: "KJV" },
+  { text: "And be not conformed to this world: but be ye transformed by the renewing of your mind, that ye may prove what is that good, and acceptable, and perfect, will of God.", reference: "Romans 12:2", version: "KJV" },
+  { text: "But the fruit of the Spirit is love, joy, peace, longsuffering, gentleness, goodness, faith, Meekness, temperance: against such there is no law.", reference: "Galatians 5:22-23", version: "KJV" },
+  { text: "For by grace are ye saved through faith; and that not of yourselves: it is the gift of God: Not of works, lest any man should boast.", reference: "Ephesians 2:8-9", version: "KJV" },
+  { text: "Charity suffereth long, and is kind; charity envieth not; charity vaunteth not itself, is not puffed up.", reference: "1 Corinthians 13:4", version: "KJV" },
+  { text: "The LORD is nigh unto them that are of a broken heart; and saveth such as be of a contrite spirit.", reference: "Psalm 34:18", version: "KJV" },
+  { text: "The name of the LORD is a strong tower: the righteous runneth into it, and is safe.", reference: "Proverbs 18:10", version: "KJV" },
+  { text: "Have not I commanded thee? Be strong and of a good courage; be not afraid, neither be thou dismayed: for the LORD thy God is with thee whithersoever thou goest.", reference: "Joshua 1:9", version: "KJV" },
+  { text: "I will lift up mine eyes unto the hills, from whence cometh my help. My help cometh from the LORD, which made heaven and earth.", reference: "Psalm 121:1-2", version: "KJV" },
+  { text: "Fear thou not; for I am with thee: be not dismayed; for I am thy God: I will strengthen thee; yea, I will help thee; yea, I will uphold thee with the right hand of my righteousness.", reference: "Isaiah 41:10", version: "KJV" },
+  { text: "Let your light so shine before men, that they may see your good works, and glorify your Father which is in heaven.", reference: "Matthew 5:16", version: "KJV" },
+  { text: "But as many as received him, to them gave he power to become the sons of God, even to them that believe on his name.", reference: "John 1:12", version: "KJV" },
+  { text: "Now the God of hope fill you with all joy and peace in believing, that ye may abound in hope, through the power of the Holy Ghost.", reference: "Romans 15:13", version: "KJV" },
+  { text: "The LORD is my light and my salvation; whom shall I fear? the LORD is the strength of my life; of whom shall I be afraid?", reference: "Psalm 27:1", version: "KJV" },
+  { text: "For God hath not given us the spirit of fear; but of power, and of love, and of a sound mind.", reference: "2 Timothy 1:7", version: "KJV" },
+  { text: "What time I am afraid, I will trust in thee.", reference: "Psalm 56:3", version: "KJV" },
+  { text: "But he was wounded for our transgressions, he was bruised for our iniquities: the chastisement of our peace was upon him; and with his stripes we are healed.", reference: "Isaiah 53:5", version: "KJV" },
+  { text: "Now faith is the substance of things hoped for, the evidence of things not seen.", reference: "Hebrews 11:1", version: "KJV" },
+  { text: "He that dwelleth in the secret place of the most High shall abide under the shadow of the Almighty.", reference: "Psalm 91:1", version: "KJV" },
+  { text: "And God shall wipe away all tears from their eyes; and there shall be no more death, neither sorrow, nor crying, neither shall there be any more pain: for the former things are passed away.", reference: "Revelation 21:4", version: "KJV" },
+];
+
+// Deterministic pick: same day of year always yields the same fallback verse.
+export function verseOfDayFallback(date: Date = new Date()): VerseDetails {
+  const yearStart = new Date(date.getFullYear(), 0, 0);
+  const dayOfYear = Math.floor(
+    (date.getTime() - yearStart.getTime()) / 86_400_000
+  );
+  return VERSE_OF_DAY_FALLBACK[
+    ((dayOfYear % VERSE_OF_DAY_FALLBACK.length) + VERSE_OF_DAY_FALLBACK.length) %
+      VERSE_OF_DAY_FALLBACK.length
+  ];
+}
+
+const SERVER_VERSE_TIMEOUT_MS = 5000;
+
+// Server-side verse of the day: tries the upstream API with a short timeout,
+// then falls back to the static list so the homepage never errors on load.
+export async function fetchVerseOfTheDayServer(): Promise<VerseDetails> {
+  const data = await fetchVerseOfTheDay(undefined, SERVER_VERSE_TIMEOUT_MS);
+  const details = data?.verse?.details;
+  if (details?.text && details?.reference) return details;
+  return verseOfDayFallback();
 }
 
 // Fetch Bible Verse by reference
