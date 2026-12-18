@@ -10,18 +10,18 @@ const HomePage = async () => {
   const verse = await fetchVerseOfTheDayServer();
 
   return (
-    <div className="relative min-h-screen flex flex-col overflow-hidden text-[#2d2a26]">
+    <div className="relative min-h-screen flex flex-col overflow-hidden text-ink">
       <PageBackground />
 
       {/* Hero Section: two-column layout */}
       <main className="relative z-10 w-full max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-12 px-6 sm:px-10 lg:px-16 py-20 items-center">
         {/* Left side: Heading */}
         <header className="text-left space-y-6">
-          <h1 className="text-4xl sm:text-6xl font-extrabold text-[#6b705c] leading-tight">
+          <h1 className="text-4xl sm:text-6xl font-extrabold text-olive leading-tight">
             Navigate the{" "}
-            <span className="text-[#a4161a]">Sacred Narrative</span>
+            <span className="text-crimson">Sacred Narrative</span>
           </h1>
-          <p className="text-lg sm:text-xl font-light text-[#495057] max-w-lg">
+          <p className="text-lg sm:text-xl font-light text-taupe max-w-lg">
             Unlock wisdom, find solace, and guide your spiritual path through
             scripture.
           </p>

@@ -21,14 +21,14 @@ export default function BackButton() {
         onClick={() => router.back()}
         className="
           flex items-center gap-2 px-4 py-2
-          bg-gradient-to-r from-[#d4af37]/40 via-[#a4161a]/30 to-[#6b705c]/30
-          text-[#fffaf0] font-semibold rounded-xl shadow-lg
+          bg-gradient-to-r from-gold/40 via-crimson/30 to-olive/30
+          text-ivory font-semibold rounded-xl shadow-lg
           backdrop-blur-md hover:scale-105 hover:shadow-2xl transition-transform duration-300
-          border border-[#d4af37]/40
+          border border-gold/40
         "
         title="Go Back"
       >
-        <ChevronLeft size={20} className="text-[#fffaf0]" />
+        <ChevronLeft size={20} className="text-ivory" />
         <span className="hidden sm:inline">Back</span>
       </button>
     </div>

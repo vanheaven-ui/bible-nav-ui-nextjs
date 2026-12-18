@@ -76,12 +76,13 @@ Goal: pages render on the server, are indexable, and load fast. Biggest portfoli
 - **Result**: `nav-bg.jpg` → `nav-bg.webp` (4032×3024 → 1600×1200, q72, 2.82 MB → 210 KB); `parchment-bg.png` → `parchment-bg.webp` (305 KB → 47 KB). All references updated (all CSS backgrounds — `next/image` N/A, no content images exist). `background.jpg`, `parchment-bg-2.png`, default SVGs were already removed in the workflow PR. `public/` total: 3.13 MB → 256 KB (−92%). One-off optimizer: `scripts/optimize-images.mjs` (uncommitted).
 - **Done when**: total `public/` weight down ≥ 70%; no image > 500 KB unoptimized.
 
-### 2.2 `phase-2/design-tokens`
+### 2.2 `phase-2/design-tokens` — implemented, pending review/merge
 - **Scope**: `globals.css`, `tailwind.config.ts`, shared class constants.
 - Replace scattered hex literals (`#6b705c`, `#a4161a`, `#d4af37`, `#f9f5e7`…) with Tailwind theme tokens; consistent spacing/radius/shadow scale; fix `font-family` in globals to use the `next/font` variable.
+- **Result**: 30 palette tokens in `src/lib/themeColors.ts` (single source — imported by `tailwind.config.ts` and non-className usages); 418 arbitrary-value classes (`bg-[#…]` etc.) swapped across 26 files, opacity variants preserved; remaining hex only in `manifest.ts`/`icon.svg` (allowed) and SVG/JS color props now read from `colors`; `globals.css` font-family uses `var(--font-montserrat)` (rendered font unchanged — `montserrat.className` already applied on `<body>`).
 - **Done when**: no raw hex outside the theme definition; visual diff is intentionally reviewed.
 
-### 2.3 `phase-2/bundle-diet` — implemented, pending review/merge
+### 2.3 `phase-2/bundle-diet` — merged
 - **Scope**: imports, `next.config.ts`.
 - Lazy-load `framer-motion`, `slate`, `react-markdown`, `react-tooltip` via `next/dynamic`; tree-shake lucide icons; remove unused deps (`react-tooltip` if unused, `zustand` persist if dropped).
 - **Result**: `AIChatDrawer` → `next/dynamic` ssr:false (all pages); `AIChat` (react-markdown) dynamic inside drawer, loads on first open; `ChapterVersesClient` + `SearchExplorer` dynamic ssr:true (verse/result HTML preserved); `NoteEditor` (slate-react) dynamic with skeleton fallback. Removed `react-tooltip` + `slate-history` (zero imports). lucide-react already uses named imports (covered by Next optimizePackageImports). Chapter First Load JS 214 → 185 kB.

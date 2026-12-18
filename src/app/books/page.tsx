@@ -18,16 +18,16 @@ const renderBookPills = (bookList: SuperSearchBibleBook[]) => (
             flex-shrink-0 relative flex flex-col items-center justify-center
             px-4 py-3 min-h-[80px] max-h-[100px] min-w-[100px]
             rounded-3xl font-semibold text-center transition-all duration-500
-            bg-[#f9f5e7]/70 text-[#495057] border border-transparent
+            bg-parchment/70 text-taupe border border-transparent
             shadow-inner hover:shadow-2xl hover:scale-105 overflow-hidden
           "
           title={book.name}
         >
-          <span className="absolute inset-0 z-0 rounded-3xl bg-gradient-to-r from-[#d4af37]/30 via-[#a4161a]/15 to-[#6b705c]/20 blur-xl opacity-50"></span>
-          <span className="relative z-10 text-lg font-bold text-[#a4161a] truncate w-full">
+          <span className="absolute inset-0 z-0 rounded-3xl bg-gradient-to-r from-gold/30 via-crimson/15 to-olive/20 blur-xl opacity-50"></span>
+          <span className="relative z-10 text-lg font-bold text-crimson truncate w-full">
             {book.name}
           </span>
-          <span className="relative z-10 text-xs text-[#6b705c] mt-1 text-center">
+          <span className="relative z-10 text-xs text-olive mt-1 text-center">
             {book.chapters} Chapters
           </span>
         </Link>
@@ -44,16 +44,16 @@ const renderBookPills = (bookList: SuperSearchBibleBook[]) => (
             relative inline-flex flex-col items-center justify-center
             px-5 sm:px-6 py-3 sm:py-4 min-h-[80px] max-h-[100px] max-w-[160px]
             rounded-3xl font-semibold text-center transition-all duration-500
-            bg-[#f9f5e7]/70 text-[#495057] border border-transparent
+            bg-parchment/70 text-taupe border border-transparent
             shadow-inner hover:shadow-2xl hover:scale-105 overflow-hidden
           "
           title={book.name}
         >
-          <span className="absolute inset-0 z-0 rounded-3xl bg-gradient-to-r from-[#d4af37]/30 via-[#a4161a]/15 to-[#6b705c]/20 blur-xl opacity-50"></span>
-          <span className="relative z-10 text-lg sm:text-xl font-bold text-[#a4161a] truncate w-full">
+          <span className="absolute inset-0 z-0 rounded-3xl bg-gradient-to-r from-gold/30 via-crimson/15 to-olive/20 blur-xl opacity-50"></span>
+          <span className="relative z-10 text-lg sm:text-xl font-bold text-crimson truncate w-full">
             {book.name}
           </span>
-          <span className="relative z-10 text-sm sm:text-base text-[#6b705c] mt-1">
+          <span className="relative z-10 text-sm sm:text-base text-olive mt-1">
             {book.chapters} Chapters
           </span>
         </Link>
@@ -68,29 +68,29 @@ const BooksPage = async () => {
   const newTestamentBooks = books.filter((b) => !isOldTestamentBook(b.name));
 
   return (
-    <div className="relative min-h-screen flex flex-col text-[#495057]">
+    <div className="relative min-h-screen flex flex-col text-taupe">
       {/* Hero Background */}
       <div
         className="absolute inset-0 -z-20 bg-cover bg-center"
         style={{ backgroundImage: "url('/images/parchment-bg.webp')" }}
       />
-      <div className="absolute inset-0 -z-10 bg-gradient-to-b from-[#f9f5e7]/90 to-[#f9f5e7]/70"></div>
+      <div className="absolute inset-0 -z-10 bg-gradient-to-b from-parchment/90 to-parchment/70"></div>
 
       <div className="relative z-10 flex-1 flex flex-col items-center py-16 px-4 sm:px-6 lg:px-8 w-full">
-        <div className="max-w-7xl w-full p-8 sm:p-12 rounded-xl shadow-xl space-y-12 bg-[#f9f5e7]/50 backdrop-blur-md border border-[#6b705c]/30">
-          <h1 className="text-4xl sm:text-5xl font-extrabold text-center text-[#6b705c] mb-6">
+        <div className="max-w-7xl w-full p-8 sm:p-12 rounded-xl shadow-xl space-y-12 bg-parchment/50 backdrop-blur-md border border-olive/30">
+          <h1 className="text-4xl sm:text-5xl font-extrabold text-center text-olive mb-6">
             Explore Bible Books
           </h1>
 
           {books.length === 0 ? (
-            <p className="text-center text-[#6b705c] text-lg">
+            <p className="text-center text-olive text-lg">
               No books available at this time.
             </p>
           ) : (
             <>
               {/* Old Testament Section */}
               <div className="space-y-6">
-                <h2 className="text-3xl sm:text-4xl font-bold text-center text-[#6b705c] relative after:absolute after:w-24 after:h-1 after:bg-[#d4af37] after:left-1/2 after:-translate-x-1/2 after:mt-2">
+                <h2 className="text-3xl sm:text-4xl font-bold text-center text-olive relative after:absolute after:w-24 after:h-1 after:bg-gold after:left-1/2 after:-translate-x-1/2 after:mt-2">
                   Old Testament
                 </h2>
                 {renderBookPills(oldTestamentBooks)}
@@ -98,7 +98,7 @@ const BooksPage = async () => {
 
               {/* New Testament Section */}
               <div className="space-y-6 mt-12">
-                <h2 className="text-3xl sm:text-4xl font-bold text-center text-[#6b705c] relative after:absolute after:w-24 after:h-1 after:bg-[#d4af37] after:left-1/2 after:-translate-x-1/2 after:mt-2">
+                <h2 className="text-3xl sm:text-4xl font-bold text-center text-olive relative after:absolute after:w-24 after:h-1 after:bg-gold after:left-1/2 after:-translate-x-1/2 after:mt-2">
                   New Testament
                 </h2>
                 {renderBookPills(newTestamentBooks)}

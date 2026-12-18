@@ -9,8 +9,8 @@ const featureCards = [
     href: "/books",
     title: "Explore Books",
     description: "Find any book, chapter, or verse with ease.",
-    color: "bg-[#6b705c]/30",
-    accent: "text-[#6b705c]",
+    color: "bg-olive/30",
+    accent: "text-olive",
     icon: "📜",
     authRequired: false,
   },
@@ -19,8 +19,8 @@ const featureCards = [
     title: "Manage Favorites",
     description:
       "Keep track of your most cherished verses and revisit them anytime.",
-    color: "bg-[#a4161a]/30",
-    accent: "text-[#a4161a]",
+    color: "bg-crimson/30",
+    accent: "text-crimson",
     icon: "❤️",
     authRequired: false,
   },
@@ -28,8 +28,8 @@ const featureCards = [
     href: "/search",
     title: "Quick Search",
     description: "Find a specific verse or passage quickly.",
-    color: "bg-[#d4af37]/30",
-    accent: "text-[#d4af37]",
+    color: "bg-gold/30",
+    accent: "text-gold",
     icon: "🔍",
     authRequired: true,
   },
@@ -51,7 +51,7 @@ const HomeFeatures: React.FC = () => {
       <div className="flex justify-center mb-16">
         <button
           onClick={scrollToContent}
-          className="relative inline-flex items-center gap-3 px-10 py-2 text-lg font-semibold text-white bg-[#a4161a] rounded-full shadow-xl hover:bg-[#822121] transition-all duration-300"
+          className="relative inline-flex items-center gap-3 px-10 py-2 text-lg font-semibold text-white bg-crimson rounded-full shadow-xl hover:bg-wine transition-all duration-300"
         >
           Explore Your Journey
           <span className="text-2xl">↓</span>
@@ -63,7 +63,7 @@ const HomeFeatures: React.FC = () => {
         ref={contentRef}
         className="relative z-10 w-full max-w-7xl mx-auto py-20 px-6 sm:px-10 lg:px-16"
       >
-        <h2 className="text-4xl font-bold text-center mb-16 text-[#6b705c]">
+        <h2 className="text-4xl font-bold text-center mb-16 text-olive">
           Discover Our Features
         </h2>
 
@@ -74,7 +74,7 @@ const HomeFeatures: React.FC = () => {
               <Link
                 key={card.title}
                 href={card.href}
-                className={`group relative p-8 rounded-3xl shadow-xl border border-[#6b705c]/20
+                className={`group relative p-8 rounded-3xl shadow-xl border border-olive/20
                   ${card.color} backdrop-blur-sm transition-all duration-500 hover:scale-[1.02] hover:shadow-2xl`}
                 style={{ animationDelay: `${index * 200}ms` }}
               >
@@ -86,7 +86,7 @@ const HomeFeatures: React.FC = () => {
                       →
                     </span>
                   </h3>
-                  <p className="mt-2 text-[#495057]">{card.description}</p>
+                  <p className="mt-2 text-taupe">{card.description}</p>
                 </div>
               </Link>
             ))}
