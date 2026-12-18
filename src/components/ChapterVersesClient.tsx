@@ -22,8 +22,9 @@ import {
   FavoriteVerse,
 } from "@/lib/backendApi";
 import { AnimatePresence, motion } from "framer-motion";
-import { Descendant, Element, Text } from "slate";
+import { Descendant, Element } from "slate";
 import { VERSE_HIGHLIGHT_DURATION_MS } from "@/lib/constants";
+import { isSlateContentEmpty } from "@/lib/slateUtils";
 import NoteCard from "@/components/NoteCard";
 import Spinner from "@/components/Spinner";
 import VerseCard from "@/components/VerseCard";
@@ -80,6 +81,7 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
   const [userNotes, setUserNotes] = useState<Note[]>([]);
   const [userDataError, setUserDataError] = useState<string | null>(null);
   const [userDataLoading, setUserDataLoading] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [favoriteLoading, setFavoriteLoading] = useState<number | null>(null);
   const [deleteLoading, setDeleteLoading] = useState<string | null>(null);
   const [saveLoading, setSaveLoading] = useState(false);
@@ -102,6 +104,16 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
   const highlightTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const userDataRequest = useRef(0);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
+  // In-flight favorite toggles per verse — blocks double-clicks without
+  // changing callback identity (keeps VerseCard memoization intact).
+  const favoritePending = useRef(new Set<number>());
+  // Latest-value mirrors so handleDeleteNote stays referentially stable.
+  const userNotesRef = useRef<Note[]>(userNotes);
+  const selectedVerseRef = useRef<Verse | null>(selectedVerse);
+  useEffect(() => {
+    userNotesRef.current = userNotes;
+    selectedVerseRef.current = selectedVerse;
+  }, [userNotes, selectedVerse]);
 
   // Move focus to the chapter heading on (re)mount so keyboard/screen-reader
   // users land somewhere sensible after client-side navigation.
@@ -216,35 +228,67 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
     return map;
   }, [userNotes]);
 
+  // Optimistic toggle: the heart updates immediately, rolls back on failure.
+  // A temp id stands in for the server id until the POST resolves.
   const toggleFavorite = useCallback(
     async (verse: Verse) => {
       if (!session) {
         setSignInPrompt({ verse: verse.verse_number, action: "favorite" });
         return;
       }
-      setFavoriteLoading(verse.verse_number);
+      const verseNum = verse.verse_number;
+      if (favoritePending.current.has(verseNum)) return;
+      favoritePending.current.add(verseNum);
+      setActionError(null);
+      setFavoriteLoading(verseNum);
 
-      const existingFav = favorites.find(
-        (f) => f.verseNumber === verse.verse_number
-      );
+      const existingFav = favorites.find((f) => f.verseNumber === verseNum);
+      const tempId = `optimistic-${verseNum}`;
+
+      if (existingFav) {
+        setFavorites((prev) => prev.filter((f) => f.id !== existingFav.id));
+      } else {
+        setFavorites((prev) => [
+          ...prev,
+          {
+            id: tempId,
+            book: bookName,
+            chapter: chapterNumber,
+            verseNumber: verseNum,
+            verseText: verse.text,
+            createdAt: new Date(),
+          },
+        ]);
+      }
 
       try {
         if (existingFav) {
           await deleteFavoriteVerse(existingFav.id);
-          setFavorites((prev) => prev.filter((f) => f.id !== existingFav.id));
         } else {
           const newFav = await addFavoriteVerse({
             book: bookName,
             chapter: chapterNumber,
-            verseNumber: verse.verse_number,
+            verseNumber: verseNum,
             verseText: verse.text,
           });
-          setFavorites((prev) => [...prev, newFav]);
+          setFavorites((prev) =>
+            prev.map((f) => (f.id === tempId ? newFav : f))
+          );
         }
       } catch (err) {
         console.error("Failed to toggle favorite:", err);
-        alert("Failed to update favorite.");
+        if (existingFav) {
+          setFavorites((prev) =>
+            prev.some((f) => f.id === existingFav.id)
+              ? prev
+              : [...prev, existingFav]
+          );
+        } else {
+          setFavorites((prev) => prev.filter((f) => f.id !== tempId));
+        }
+        setActionError("Couldn't update favorite. Try again.");
       } finally {
+        favoritePending.current.delete(verseNum);
         setFavoriteLoading(null);
       }
     },
@@ -295,16 +339,13 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
         : selectedVerse;
       if (!verse) return;
 
-      if (
-        currentNoteContent.length === 1 &&
-        (currentNoteContent[0] as Element).children.length > 0 &&
-        ((currentNoteContent[0] as Element).children[0] as unknown as Text)
-          .text === ""
-      ) {
-        return alert("Note is empty.");
+      if (isSlateContentEmpty(currentNoteContent)) {
+        setActionError("Note is empty — add some text first.");
+        return;
       }
 
       try {
+        setActionError(null);
         setSaveLoading(true);
         const newNote = await addNote({
           book: bookName,
@@ -324,7 +365,7 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
         setCurrentNoteContent(emptyNoteContent());
       } catch (err) {
         console.error(err);
-        alert("Failed to save note.");
+        setActionError("Failed to save note. Try again.");
       } finally {
         setSaveLoading(false);
       }
@@ -332,16 +373,33 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
     [currentNoteContent, selectedVerse, verses, bookName, chapterNumber, session]
   );
 
+  // Optimistic delete: the note disappears immediately and is restored on
+  // failure. Confirm happens inside NoteCard (inline, Escape-cancelable).
   const handleDeleteNote = useCallback(async (noteId: string) => {
-    if (!window.confirm("Delete this note?")) return;
+    const removedNote = userNotesRef.current.find((n) => n.id === noteId);
+    const wasInPanel =
+      !!removedNote &&
+      !!selectedVerseRef.current &&
+      removedNote.verse === selectedVerseRef.current.verse_number;
+    setUserNotes((prev) => prev.filter((n) => n.id !== noteId));
+    setNotesForVerse((prev) => prev.filter((n) => n.id !== noteId));
+    setActionError(null);
+    setDeleteLoading(noteId);
     try {
-      setDeleteLoading(noteId);
       await deleteNote(noteId);
-      setUserNotes((prev) => prev.filter((n) => n.id !== noteId));
-      setNotesForVerse((prev) => prev.filter((n) => n.id !== noteId));
     } catch (err) {
       console.error(err);
-      alert("Failed to delete note.");
+      if (removedNote) {
+        setUserNotes((prev) =>
+          prev.some((n) => n.id === noteId) ? prev : [...prev, removedNote]
+        );
+        if (wasInPanel) {
+          setNotesForVerse((prev) =>
+            prev.some((n) => n.id === noteId) ? prev : [...prev, removedNote]
+          );
+        }
+      }
+      setActionError("Failed to delete note. Try again.");
     } finally {
       setDeleteLoading(null);
     }
@@ -399,6 +457,18 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
             >
               {bookName} {chapterNumber}
             </h1>
+            {actionError && (
+              <div className="mt-2 flex items-center gap-2 text-sm" role="alert">
+                <span className="text-crimson">{actionError}</span>
+                <button
+                  onClick={() => setActionError(null)}
+                  aria-label="Dismiss error"
+                  className="rounded p-0.5 text-olive hover:text-crimson focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
             {userDataError && (
               <div className="mt-2 flex items-center gap-2 text-sm" role="alert">
                 <span className="text-crimson">{userDataError}</span>
