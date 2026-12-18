@@ -10,7 +10,6 @@ interface Props {
   searchParams: Promise<{ q?: string | string[] }>;
 }
 
-const NO_RESULTS_ERROR = "No results found for this reference or keyword.";
 const SEARCH_ERROR =
   "Something went wrong with the connection. Please try again.";
 
@@ -22,10 +21,11 @@ const SearchPage = async ({ searchParams }: Props) => {
   // verses without JS; the client island skips its first fetch for the same query.
   let results: SearchResult[] = [];
   let error: string | null = null;
+  let empty = false;
   if (query) {
     try {
       results = await searchBibleVerses(query);
-      if (!results.length) error = NO_RESULTS_ERROR;
+      empty = results.length === 0;
     } catch {
       error = SEARCH_ERROR;
     }
@@ -38,6 +38,7 @@ const SearchPage = async ({ searchParams }: Props) => {
         initialQuery={query}
         initialResults={results}
         initialError={error}
+        initialEmpty={empty}
       />
     </div>
   );

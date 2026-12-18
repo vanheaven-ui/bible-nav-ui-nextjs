@@ -3,37 +3,7 @@
 import React, { useRef } from "react";
 import Link from "next/link";
 import { useAuthStore } from "@/store/authStore";
-
-const featureCards = [
-  {
-    href: "/books",
-    title: "Explore Books",
-    description: "Find any book, chapter, or verse with ease.",
-    color: "bg-olive/30",
-    accent: "text-olive",
-    icon: "📜",
-    authRequired: false,
-  },
-  {
-    href: "/favorites",
-    title: "Manage Favorites",
-    description:
-      "Keep track of your most cherished verses and revisit them anytime.",
-    color: "bg-crimson/30",
-    accent: "text-crimson",
-    icon: "❤️",
-    authRequired: false,
-  },
-  {
-    href: "/search",
-    title: "Quick Search",
-    description: "Find a specific verse or passage quickly.",
-    color: "bg-gold/30",
-    accent: "text-gold",
-    icon: "🔍",
-    authRequired: true,
-  },
-];
+import { getVisibleFeatureCards } from "@/lib/homeFeatures";
 
 const HomeFeatures: React.FC = () => {
   const { isAuthenticated } = useAuthStore();
@@ -68,9 +38,7 @@ const HomeFeatures: React.FC = () => {
         </h2>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
-          {featureCards
-            .filter((card) => !card.authRequired || isAuthenticated)
-            .map((card, index) => (
+          {getVisibleFeatureCards(isAuthenticated).map((card, index) => (
               <Link
                 key={card.title}
                 href={card.href}

@@ -92,13 +92,14 @@ Goal: pages render on the server, are indexable, and load fast. Biggest portfoli
 
 ## Phase 3 — Engagement
 
-### 3.1 `phase-3/reading-experience` — implemented, pending review/merge
+### 3.1 `phase-3/reading-experience` — merged (copy/share + progress bar still deferred to `phase-3/reading-experience-2`)
 - Prev/next chapter navigation, verse deep-linking polish, copy/share verse buttons, reading progress indicator.
 - **Result**: `getAdjacentChapters` helper (`src/lib/chapterNav.ts` + tests, incl. out-of-range guard) resolves prev/next across book boundaries; `ChapterNav` renders prev/next `Link`s (descriptive aria-labels) at top and bottom of the chapter inside the SSR'd island. Deep-linking: `?verse=N` (search links, read client-side) + `#verse-N` hash on load/hashchange; scroll honors `prefers-reduced-motion`; highlight adds a non-color dot marker; verse cards carry `id="verse-N"`; invalid/out-of-range anchors no-op. **Reading fixes (audit)**: chapter route is now ISR (`revalidate = 43200`, `generateStaticParams → []`, `dynamicParams`) — build shows `●` not `ƒ`; `ChapterVersesClient` keyed by book+chapter (state/scroll reset, focus → heading); verse cards extracted to `React.memo` `VerseCard` with favorites/notes indexed via `useMemo` (`layout` animation dropped); favorites/notes load guarded by request-id (no stale writes), one auto-retry on 5xx + manual Retry with inline `role="alert"` message; `/api/notes` + `/api/favorites` return 401 when `session.user.id` is missing (closes a cross-user data-leak path). Copy/share buttons and reading progress bar remain deferred to `phase-3/reading-experience-2`.
 - **Done when**: user can read continuously book→chapter without returning to index.
 
-### 3.2 `phase-3/search-ux`
+### 3.2 `phase-3/search-ux` — implemented, pending review/merge
 - Instant/reference-aware search UI, recent searches, keyboard shortcut (`/` to focus), empty/error states.
+- **Result**: `parseBibleReference` + `buildChapterVerseHref` in `bibleApi.ts` (canonical books, aliases, BOOK_CHAPTERS validation) power a "Go to <ref>" deep-link card (`/books/<Book>/<ch>#verse-N`) shown alongside keyword results; results are now real `Link`s to chapter deep-links (keyboard accessible). Recent searches (last 5, deduped, localStorage with full try/catch) with Clear button, recorded on Enter/result click. "/" focuses input (ignores form fields/contenteditable) with kbd hint; Escape clears/blurs. States split: loading (`role=status`), empty (suggestions), error (`role=alert` + Retry via retry nonce); debounce + `?q=` SSR + first-fetch skip preserved. Also fixed: homepage feature cards — "Quick Search" was wrongly `authRequired` (hidden from guests despite `/search` being public); card data + filter extracted to `src/lib/homeFeatures.ts` with tests; "Manage Favorites" now gated to signed-in users. Tests: +6 parser/href cases, +6 recentSearches cases (storage failure, cap, dedupe, corrupt data), +4 homeFeatures cases.
 - **Done when**: "John 3:16" and keyword searches both work from the UI; multi-word book references fixed end-to-end.
 
 ### 3.3 `phase-3/notes-favorites-ux`

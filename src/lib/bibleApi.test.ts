@@ -1,8 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  buildChapterVerseHref,
   fetchVerseOfTheDayServer,
   isBibleReference,
   isOldTestamentBook,
+  parseBibleReference,
+  searchBibleVerses,
   VERSE_OF_DAY_FALLBACK,
   verseOfDayFallback,
 } from "./bibleApi";
@@ -118,5 +121,164 @@ describe("fetchVerseOfTheDayServer", () => {
     );
     const verse = await fetchVerseOfTheDayServer();
     expect(verse).toEqual(details);
+  });
+});
+
+describe("parseBibleReference", () => {
+  it("parses simple references", () => {
+    expect(parseBibleReference("John 3:16")).toEqual({
+      book: "John",
+      chapter: 3,
+      verse: 16,
+    });
+    expect(parseBibleReference("Genesis 1")).toEqual({
+      book: "Genesis",
+      chapter: 1,
+      verse: null,
+    });
+  });
+
+  it("parses multi-word and numbered books", () => {
+    expect(parseBibleReference("1 Corinthians 13:4")).toEqual({
+      book: "1 Corinthians",
+      chapter: 13,
+      verse: 4,
+    });
+    expect(parseBibleReference("Song of Solomon 2:1")).toEqual({
+      book: "Song of Solomon",
+      chapter: 2,
+      verse: 1,
+    });
+  });
+
+  it("normalizes aliases and case", () => {
+    expect(parseBibleReference("psalm 23:1")).toEqual({
+      book: "Psalms",
+      chapter: 23,
+      verse: 1,
+    });
+    expect(parseBibleReference("song of songs 2:1")).toEqual({
+      book: "Song of Solomon",
+      chapter: 2,
+      verse: 1,
+    });
+    expect(parseBibleReference("JOHN 3:16")).toEqual({
+      book: "John",
+      chapter: 3,
+      verse: 16,
+    });
+  });
+
+  it("returns null for out-of-range chapters and non-references", () => {
+    expect(parseBibleReference("John 999:1")).toBeNull();
+    expect(parseBibleReference("Genesis 51")).toBeNull();
+    expect(parseBibleReference("Revelation 23")).toBeNull();
+    expect(parseBibleReference("John 0:1")).toBeNull();
+    expect(parseBibleReference("love")).toBeNull();
+    expect(parseBibleReference("John 3:16 extra")).toBeNull();
+  });
+});
+
+describe("searchBibleVerses", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const jsonResponse = (status: number, body: unknown) => ({
+    status,
+    json: async () => body,
+  });
+
+  it("queries the SuperSearch root with ?search= and maps nested results", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse(200, {
+        results: [
+          {
+            book_name: "Genesis",
+            verses: {
+              kjv: {
+                "22": {
+                  "2": { text: "Take now thy son" },
+                  "3": { text: "And Abraham rose up early" },
+                },
+              },
+            },
+          },
+          {
+            book_name: "John",
+            verses: {
+              kjv: { "3": { "16": { text: "For God so loved" } } },
+            },
+          },
+        ],
+      })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const results = await searchBibleVerses("love");
+
+    const calledUrl = fetchMock.mock.calls[0][0] as string;
+    expect(calledUrl).toBe(
+      "https://api.biblesupersearch.com/api?bible=kjv&search=love"
+    );
+    expect(results).toEqual([
+      { book: "Genesis", chapter: 22, verse: 2, text: "Take now thy son" },
+      {
+        book: "Genesis",
+        chapter: 22,
+        verse: 3,
+        text: "And Abraham rose up early",
+      },
+      { book: "John", chapter: 3, verse: 16, text: "For God so loved" },
+    ]);
+  });
+
+  it("returns [] for a genuine empty result (400 + 'no results' error)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        jsonResponse(400, {
+          errors: ["Your search produced no results."],
+          error_level: 4,
+          results: [],
+        })
+      )
+    );
+    await expect(searchBibleVerses("xyzzyqqq")).resolves.toEqual([]);
+  });
+
+  it("throws on a non-2xx upstream response (error state + Retry)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(jsonResponse(500, { errors: ["boom"] }))
+    );
+    await expect(searchBibleVerses("love")).rejects.toThrow("HTTP 500");
+  });
+
+  it("throws when the request itself fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockRejectedValue(new Error("network down"))
+    );
+    await expect(searchBibleVerses("love")).rejects.toThrow(
+      "Search request failed"
+    );
+  });
+});
+
+describe("buildChapterVerseHref", () => {
+  it("builds chapter and verse deep-links with encoded book names", () => {
+    expect(buildChapterVerseHref({ book: "John", chapter: 3 })).toBe(
+      "/books/John/3"
+    );
+    expect(
+      buildChapterVerseHref({ book: "John", chapter: 3, verse: 16 })
+    ).toBe("/books/John/3#verse-16");
+    expect(
+      buildChapterVerseHref({ book: "Song of Solomon", chapter: 2, verse: 1 })
+    ).toBe("/books/Song%20of%20Solomon/2#verse-1");
+    expect(
+      buildChapterVerseHref({ book: "1 Corinthians", chapter: 13, verse: 4 })
+    ).toBe("/books/1%20Corinthians/13#verse-4");
   });
 });
