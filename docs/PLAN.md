@@ -76,7 +76,7 @@ Goal: pages render on the server, are indexable, and load fast. Biggest portfoli
 - **Result**: `nav-bg.jpg` → `nav-bg.webp` (4032×3024 → 1600×1200, q72, 2.82 MB → 210 KB); `parchment-bg.png` → `parchment-bg.webp` (305 KB → 47 KB). All references updated (all CSS backgrounds — `next/image` N/A, no content images exist). `background.jpg`, `parchment-bg-2.png`, default SVGs were already removed in the workflow PR. `public/` total: 3.13 MB → 256 KB (−92%). One-off optimizer: `scripts/optimize-images.mjs` (uncommitted).
 - **Done when**: total `public/` weight down ≥ 70%; no image > 500 KB unoptimized.
 
-### 2.2 `phase-2/design-tokens` — implemented, pending review/merge
+### 2.2 `phase-2/design-tokens` — merged
 - **Scope**: `globals.css`, `tailwind.config.ts`, shared class constants.
 - Replace scattered hex literals (`#6b705c`, `#a4161a`, `#d4af37`, `#f9f5e7`…) with Tailwind theme tokens; consistent spacing/radius/shadow scale; fix `font-family` in globals to use the `next/font` variable.
 - **Result**: 30 palette tokens in `src/lib/themeColors.ts` (single source — imported by `tailwind.config.ts` and non-className usages); 418 arbitrary-value classes (`bg-[#…]` etc.) swapped across 26 files, opacity variants preserved; remaining hex only in `manifest.ts`/`icon.svg` (allowed) and SVG/JS color props now read from `colors`; `globals.css` font-family uses `var(--font-montserrat)` (rendered font unchanged — `montserrat.className` already applied on `<body>`).
@@ -92,8 +92,9 @@ Goal: pages render on the server, are indexable, and load fast. Biggest portfoli
 
 ## Phase 3 — Engagement
 
-### 3.1 `phase-3/reading-experience`
+### 3.1 `phase-3/reading-experience` — implemented, pending review/merge
 - Prev/next chapter navigation, verse deep-linking polish, copy/share verse buttons, reading progress indicator.
+- **Result**: `getAdjacentChapters` helper (`src/lib/chapterNav.ts` + tests, incl. out-of-range guard) resolves prev/next across book boundaries; `ChapterNav` renders prev/next `Link`s (descriptive aria-labels) at top and bottom of the chapter inside the SSR'd island. Deep-linking: `?verse=N` (search links, read client-side) + `#verse-N` hash on load/hashchange; scroll honors `prefers-reduced-motion`; highlight adds a non-color dot marker; verse cards carry `id="verse-N"`; invalid/out-of-range anchors no-op. **Reading fixes (audit)**: chapter route is now ISR (`revalidate = 43200`, `generateStaticParams → []`, `dynamicParams`) — build shows `●` not `ƒ`; `ChapterVersesClient` keyed by book+chapter (state/scroll reset, focus → heading); verse cards extracted to `React.memo` `VerseCard` with favorites/notes indexed via `useMemo` (`layout` animation dropped); favorites/notes load guarded by request-id (no stale writes), one auto-retry on 5xx + manual Retry with inline `role="alert"` message; `/api/notes` + `/api/favorites` return 401 when `session.user.id` is missing (closes a cross-user data-leak path). Copy/share buttons and reading progress bar remain deferred to `phase-3/reading-experience-2`.
 - **Done when**: user can read continuously book→chapter without returning to index.
 
 ### 3.2 `phase-3/search-ux`

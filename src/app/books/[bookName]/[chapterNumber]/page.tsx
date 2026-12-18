@@ -5,12 +5,23 @@ import {
   BOOK_ORDER,
   fetchBibleChapter,
 } from "@/lib/bibleApi";
+import { getAdjacentChapters } from "@/lib/chapterNav";
 
 // ssr stays enabled: verse text must remain in the server HTML. The client
 // island (framer-motion, slate editor) loads as a separate chunk.
 const ChapterVersesClient = dynamic(
   () => import("@/components/ChapterVersesClient")
 );
+
+// On-demand ISR: no build-time pre-render of ~1,189 chapters; each chapter
+// renders on first request and is cached for 12h (matches the Bible API
+// fetch revalidate in bibleApi.ts).
+export const revalidate = 43200;
+export const dynamicParams = true;
+
+export function generateStaticParams() {
+  return [];
+}
 
 function decodeParam(value: string): string {
   try {
@@ -22,12 +33,10 @@ function decodeParam(value: string): string {
 
 interface Props {
   params: Promise<{ bookName: string; chapterNumber: string }>;
-  searchParams: Promise<{ verse?: string }>;
 }
 
-export default async function ChapterVersesPage({ params, searchParams }: Props) {
+export default async function ChapterVersesPage({ params }: Props) {
   const { bookName, chapterNumber } = await params;
-  const { verse } = await searchParams;
 
   const book = decodeParam(bookName);
   const chapter = Number(decodeParam(chapterNumber));
@@ -46,12 +55,16 @@ export default async function ChapterVersesPage({ params, searchParams }: Props)
     text: v.text,
   }));
 
+  const { prev, next } = getAdjacentChapters(book, chapter);
+
   return (
     <ChapterVersesClient
+      key={`${book}-${chapter}`}
       bookName={book}
       chapterNumber={chapter}
       verses={verses}
-      scrollToVerse={typeof verse === "string" ? verse : null}
+      prevChapter={prev}
+      nextChapter={next}
     />
   );
 }

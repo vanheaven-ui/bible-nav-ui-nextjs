@@ -1,6 +1,12 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, {
+  useState,
+  useEffect,
+  useCallback,
+  useRef,
+  useMemo,
+} from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
@@ -15,14 +21,14 @@ import {
   Note,
   FavoriteVerse,
 } from "@/lib/backendApi";
-import { Heart, FileText } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Descendant, Element, Text } from "slate";
 import { VERSE_HIGHLIGHT_DURATION_MS } from "@/lib/constants";
-import { colors } from "@/lib/themeColors";
 import NoteCard from "@/components/NoteCard";
 import Spinner from "@/components/Spinner";
-import NotePreview from "@/components/NotePreview";
+import VerseCard from "@/components/VerseCard";
+import ChapterNav from "@/components/ChapterNav";
+import type { ChapterRef } from "@/lib/chapterNav";
 
 // The Slate editor (slate + slate-react) only renders while editing a note —
 // keep it out of the chapter page's initial bundle.
@@ -36,24 +42,44 @@ const NoteEditor = dynamic(() => import("@/components/NoteEditor"), {
   ),
 });
 
+const NO_NOTES: Note[] = [];
+
+// Stable placeholder so non-editing cards keep a memo-stable noteContent prop;
+// it is only ever passed to NoteEditor while a card is editing (which then
+// receives currentNoteContent instead).
+const NO_CONTENT: Descendant[] = [
+  { type: "paragraph", children: [{ text: "" }] } as Element,
+];
+
+// Fresh array each call — Slate may hold onto the content it was given.
+const emptyNoteContent = (): Descendant[] => [
+  { type: "paragraph", children: [{ text: "" }] } as Element,
+];
+
 interface ChapterVersesClientProps {
   bookName: string;
   chapterNumber: number;
   verses: Verse[];
-  scrollToVerse: string | null;
+  prevChapter: ChapterRef | null;
+  nextChapter: ChapterRef | null;
 }
 
+// This component is keyed by book+chapter in the server page, so every
+// chapter navigation remounts it: verse-panel/editor/sign-in/highlight state
+// resets and the scroll container starts at the top.
 const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
   bookName,
   chapterNumber,
   verses,
-  scrollToVerse: scrollToVerseParam,
+  prevChapter,
+  nextChapter,
 }) => {
   const { data: session, status } = useSession();
 
   const [favorites, setFavorites] = useState<FavoriteVerse[]>([]);
   const [userNotes, setUserNotes] = useState<Note[]>([]);
   const [userDataError, setUserDataError] = useState<string | null>(null);
+  const [userDataLoading, setUserDataLoading] = useState(false);
   const [favoriteLoading, setFavoriteLoading] = useState<number | null>(null);
   const [deleteLoading, setDeleteLoading] = useState<string | null>(null);
   const [saveLoading, setSaveLoading] = useState(false);
@@ -61,9 +87,9 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
   const [selectedVerse, setSelectedVerse] = useState<Verse | null>(null);
   const [notesForVerse, setNotesForVerse] = useState<Note[]>([]);
   const [isEditing, setIsEditing] = useState(false);
-  const [currentNoteContent, setCurrentNoteContent] = useState<Descendant[]>([
-    { type: "paragraph", children: [{ text: "" }] } as Element,
-  ]);
+  const [currentNoteContent, setCurrentNoteContent] = useState<Descendant[]>(
+    emptyNoteContent
+  );
   const [mobileEditingVerse, setMobileEditingVerse] = useState<number | null>(
     null
   );
@@ -73,52 +99,122 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
     action: "favorite" | "note";
   } | null>(null);
 
-  const verseRefs = useRef<Record<number, HTMLDivElement | null>>({});
+  const highlightTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const userDataRequest = useRef(0);
+  const headingRef = useRef<HTMLHeadingElement | null>(null);
+
+  // Move focus to the chapter heading on (re)mount so keyboard/screen-reader
+  // users land somewhere sensible after client-side navigation.
+  useEffect(() => {
+    headingRef.current?.focus({ preventScroll: true });
+  }, []);
 
   // Favorites/notes load only when a session exists — guests make no
   // authenticated API calls. Verse text arrives via server-rendered props.
-  useEffect(() => {
-    if (status === "loading") return;
-    if (!session) {
-      setFavorites([]);
-      setUserNotes([]);
-      return;
-    }
-
-    let cancelled = false;
-    const loadUserData = async () => {
+  // One automatic retry on 5xx/network failure; manual Retry re-invokes this.
+  const loadUserData = useCallback(
+    async (attempt = 0) => {
+      const requestId = ++userDataRequest.current;
+      if (!session) {
+        setFavorites([]);
+        setUserNotes([]);
+        setUserDataError(null);
+        return;
+      }
+      setUserDataLoading(true);
       try {
         const [favsResponse, notesResponse] = await Promise.all([
           getFavoriteVerses({ book: bookName, chapter: chapterNumber }),
           getNotes({ book: bookName, chapter: chapterNumber }),
         ]);
-        if (cancelled) return;
+        if (userDataRequest.current !== requestId) return;
         setFavorites(favsResponse?.verses ?? []);
         setUserNotes(notesResponse?.notes ?? []);
+        setUserDataError(null);
       } catch (err) {
         console.error(err);
-        if (!cancelled) setUserDataError("Failed to load your notes and favorites.");
+        const status = (err as { status?: number }).status;
+        if (attempt === 0 && (status === undefined || status >= 500)) {
+          await new Promise((resolve) => setTimeout(resolve, 800));
+          if (userDataRequest.current !== requestId) return;
+          return loadUserData(1);
+        }
+        if (userDataRequest.current === requestId) {
+          setUserDataError("Couldn't load your notes and favorites.");
+        }
+      } finally {
+        if (userDataRequest.current === requestId) setUserDataLoading(false);
       }
-    };
+    },
+    [bookName, chapterNumber, session]
+  );
 
-    loadUserData();
-    return () => {
-      cancelled = true;
-    };
-  }, [bookName, chapterNumber, session, status]);
-
-  // Scroll to verse if "verse" param exists
   useEffect(() => {
-    if (scrollToVerseParam && verseRefs.current) {
-      const verseNum = Number(scrollToVerseParam);
-      const verseEl = verseRefs.current[verseNum];
-      if (verseEl) {
-        verseEl.scrollIntoView({ behavior: "smooth", block: "center" });
-        setHighlightVerse(verseNum);
-        setTimeout(() => setHighlightVerse(null), VERSE_HIGHLIGHT_DURATION_MS);
-      }
+    if (status === "loading") return;
+    loadUserData();
+  }, [status, loadUserData]);
+
+  // Scroll to a verse by number: smooth unless the user prefers reduced
+  // motion. Out-of-range/invalid numbers do nothing.
+  const scrollToVerseNumber = useCallback((verseNum: number) => {
+    if (!Number.isInteger(verseNum)) return;
+    const verseEl = document.getElementById(`verse-${verseNum}`);
+    if (!verseEl) return;
+    const reduceMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+    verseEl.scrollIntoView({
+      behavior: reduceMotion ? "auto" : "smooth",
+      block: "center",
+    });
+    setHighlightVerse(verseNum);
+    if (highlightTimeout.current) clearTimeout(highlightTimeout.current);
+    highlightTimeout.current = setTimeout(
+      () => setHighlightVerse(null),
+      VERSE_HIGHLIGHT_DURATION_MS
+    );
+  }, []);
+
+  // Deep links on mount: ?verse=N (search result links). The #verse-N hash is
+  // handled by the effect below and wins when both are present.
+  useEffect(() => {
+    const param = new URLSearchParams(window.location.search).get("verse");
+    if (param) scrollToVerseNumber(Number(param));
+  }, [scrollToVerseNumber]);
+
+  // Hash anchors: #verse-N, on load and on in-page hashchange.
+  useEffect(() => {
+    const fromHash = () => {
+      const match = window.location.hash.match(/^#verse-(\d+)$/);
+      if (match) scrollToVerseNumber(Number(match[1]));
+    };
+    fromHash();
+    window.addEventListener("hashchange", fromHash);
+    return () => window.removeEventListener("hashchange", fromHash);
+  }, [scrollToVerseNumber]);
+
+  useEffect(
+    () => () => {
+      if (highlightTimeout.current) clearTimeout(highlightTimeout.current);
+    },
+    []
+  );
+
+  // Index favorites/notes once per data change instead of scanning arrays
+  // inside every verse card render.
+  const favoriteVerseNumbers = useMemo(
+    () => new Set(favorites.map((f) => f.verseNumber)),
+    [favorites]
+  );
+  const notesByVerse = useMemo(() => {
+    const map = new Map<number, Note[]>();
+    for (const note of userNotes) {
+      const list = map.get(note.verse);
+      if (list) list.push(note);
+      else map.set(note.verse, [note]);
     }
-  }, [scrollToVerseParam]);
+    return map;
+  }, [userNotes]);
 
   const toggleFavorite = useCallback(
     async (verse: Verse) => {
@@ -129,10 +225,7 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
       setFavoriteLoading(verse.verse_number);
 
       const existingFav = favorites.find(
-        (f) =>
-          f.book === bookName &&
-          f.chapter === chapterNumber &&
-          f.verseNumber === verse.verse_number
+        (f) => f.verseNumber === verse.verse_number
       );
 
       try {
@@ -161,19 +254,32 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
   const openVersePanel = useCallback(
     (verse: Verse) => {
       setSelectedVerse(verse);
-      const notes = userNotes.filter(
-        (n) =>
-          n.book === bookName &&
-          n.chapter === chapterNumber &&
-          n.verse === verse.verse_number
-      );
-      setNotesForVerse(notes);
+      setNotesForVerse(notesByVerse.get(verse.verse_number) ?? []);
       setIsEditing(false);
-      setCurrentNoteContent([{ type: "paragraph", children: [{ text: "" }] }]);
+      setCurrentNoteContent(emptyNoteContent());
       setMobileEditingVerse(null);
     },
-    [userNotes, bookName, chapterNumber]
+    [notesByVerse]
   );
+
+  const handleMobileNoteAction = useCallback(
+    (verseNumber: number) => {
+      if (!session) {
+        setSignInPrompt({ verse: verseNumber, action: "note" });
+        return;
+      }
+      setMobileEditingVerse(verseNumber);
+      setSelectedVerse(null);
+    },
+    [session]
+  );
+
+  const handleCancelMobileEdit = useCallback(() => {
+    setMobileEditingVerse(null);
+    setCurrentNoteContent(emptyNoteContent());
+  }, []);
+
+  const dismissSignIn = useCallback(() => setSignInPrompt(null), []);
 
   const handleSaveNote = useCallback(
     async (verseNumber?: number) => {
@@ -215,9 +321,7 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
           setIsEditing(false);
         }
 
-        setCurrentNoteContent([
-          { type: "paragraph", children: [{ text: "" }] },
-        ]);
+        setCurrentNoteContent(emptyNoteContent());
       } catch (err) {
         console.error(err);
         alert("Failed to save note.");
@@ -288,17 +392,31 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
         {/* Left: Verse cards */}
         <div className="flex-1 overflow-y-auto h-screen">
           <div className="sticky top-0 z-10 bg-parchment/95 p-6 border-b border-olive/20">
-            <h1 className="text-3xl sm:text-4xl font-extrabold text-olive">
+            <h1
+              ref={headingRef}
+              tabIndex={-1}
+              className="text-3xl sm:text-4xl font-extrabold text-olive focus:outline-none"
+            >
               {bookName} {chapterNumber}
             </h1>
             {userDataError && (
-              <p className="mt-2 text-sm text-crimson" role="alert">
-                {userDataError}
-              </p>
+              <div className="mt-2 flex items-center gap-2 text-sm" role="alert">
+                <span className="text-crimson">{userDataError}</span>
+                <button
+                  onClick={() => loadUserData()}
+                  disabled={userDataLoading}
+                  className="rounded border border-olive/40 px-2 py-0.5 text-xs font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson disabled:opacity-50"
+                >
+                  {userDataLoading ? "Retrying…" : "Retry"}
+                </button>
+              </div>
             )}
           </div>
 
           <div className="p-6">
+            <div className="mb-4">
+              <ChapterNav prev={prevChapter} next={nextChapter} />
+            </div>
             {verses.length === 0 ? (
               <p className="text-crimson">No verses found for this chapter.</p>
             ) : (
@@ -309,185 +427,49 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
                     : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
                 }`}
               >
-                {verses.map((verse) => {
-                  const isFav = favorites.some(
-                    (f) =>
-                      f.book === bookName &&
-                      f.chapter === chapterNumber &&
-                      f.verseNumber === verse.verse_number
-                  );
-
-                  const verseNotes = userNotes.filter(
-                    (n) =>
-                      n.book === bookName &&
-                      n.chapter === chapterNumber &&
-                      n.verse === verse.verse_number
-                  );
-
-                  const heartTitle = isFav
-                    ? "Remove from Favorites"
-                    : "Add to Favorites";
-
-                  return (
-                    <motion.div
-                      key={verse.verse_number}
-                      ref={(el: HTMLDivElement | null) => {
-                        verseRefs.current[verse.verse_number] = el;
-                      }}
-                      onClick={() => openVersePanel(verse)}
-                      layout
-                      whileHover={{ scale: 1.03 }}
-                      className={`flex flex-col p-4 rounded-xl cursor-pointer shadow border border-olive/30 bg-parchment/60 transition-all duration-300 ${
-                        highlightVerse === verse.verse_number
-                          ? "bg-petal/70 border-crimson ring-2 ring-crimson/50"
-                          : ""
-                      } ${
-                        isFav || verseNotes.length > 0
-                          ? "border-gold shadow-lg"
-                          : ""
-                      }`}
-                    >
-                      <div className="flex justify-between items-start mb-2">
-                        <span className="font-bold text-crimson">
-                          {verse.verse_number}
-                        </span>
-
-                        <div className="flex items-center space-x-2">
-                          {verseNotes.length > 0 && (
-                            <div title={`${verseNotes.length} Note(s)`}>
-                              <FileText
-                                size={16}
-                                className="text-gold flex-shrink-0"
-                                aria-label={`${verseNotes.length} Note(s)`}
-                              />
-                            </div>
-                          )}
-
-                          {favoriteLoading === verse.verse_number ? (
-                            <Spinner size={5} color={colors.crimson} />
-                          ) : (
-                            <motion.div
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                toggleFavorite(verse);
-                              }}
-                              whileTap={{ scale: 1.3 }}
-                              transition={{
-                                type: "spring",
-                                stiffness: 500,
-                                damping: 20,
-                              }}
-                              title={heartTitle}
-                            >
-                              <Heart
-                                size={20}
-                                stroke={isFav ? colors.crimson : colors.olive}
-                                fill={isFav ? colors.crimson : "none"}
-                                className="cursor-pointer transition-colors"
-                                aria-label={heartTitle}
-                              />
-                            </motion.div>
-                          )}
-                        </div>
-                      </div>
-
-                      {renderSignInPrompt(verse.verse_number, "favorite")}
-
-                      <p>{verse.text}</p>
-
-                      {/* Inline Note Previews */}
-                      {verseNotes.length > 0 && (
-                        <div className="mt-2 space-y-1">
-                          <NotePreview note={verseNotes[0]} />
-                          {verseNotes.length > 1 && (
-                            <span className="text-xs text-olive block pl-2 italic">
-                              + {verseNotes.length - 1} more note(s)...
-                            </span>
-                          )}
-                        </div>
-                      )}
-
-                      {/* Mobile notes/editor */}
-                      <div className="mt-4 space-y-2 sm:hidden">
-                        {verseNotes.map((note) => (
-                          <NoteCard
-                            key={note.id}
-                            note={note}
-                            onDelete={handleDeleteNote}
-                            deleteLoading={deleteLoading === note.id}
-                          />
-                        ))}
-
-                        {renderSignInPrompt(verse.verse_number, "note")}
-
-                        {mobileEditingVerse === verse.verse_number ? (
-                          <div
-                            className="space-y-2"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <NoteEditor
-                              initialContent={currentNoteContent}
-                              onContentChange={setCurrentNoteContent}
-                              placeholder="Write your note..."
-                              loading={saveLoading}
-                            />
-                            <div className="flex space-x-2 mt-1">
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setMobileEditingVerse(null);
-                                  setCurrentNoteContent([
-                                    {
-                                      type: "paragraph",
-                                      children: [{ text: "" }],
-                                    },
-                                  ]);
-                                }}
-                                className="px-3 py-1 bg-olive text-white rounded-lg text-sm"
-                              >
-                                Cancel
-                              </button>
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleSaveNote(verse.verse_number);
-                                }}
-                                className="px-3 py-1 bg-crimson text-white rounded-lg text-sm"
-                                disabled={saveLoading}
-                              >
-                                {saveLoading ? (
-                                  <Spinner size={4} color="white" />
-                                ) : (
-                                  "Save"
-                                )}
-                              </button>
-                            </div>
-                          </div>
-                        ) : (
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (!session) {
-                                setSignInPrompt({
-                                  verse: verse.verse_number,
-                                  action: "note",
-                                });
-                                return;
-                              }
-                              setMobileEditingVerse(verse.verse_number);
-                              setSelectedVerse(null);
-                            }}
-                            className="px-2 py-1 bg-crimson text-white rounded text-sm flex-1 w-full"
-                          >
-                            + Add Note
-                          </button>
-                        )}
-                      </div>
-                    </motion.div>
-                  );
-                })}
+                {verses.map((verse) => (
+                  <VerseCard
+                    key={verse.verse_number}
+                    verse={verse}
+                    isFav={favoriteVerseNumbers.has(verse.verse_number)}
+                    isHighlighted={highlightVerse === verse.verse_number}
+                    verseNotes={
+                      notesByVerse.get(verse.verse_number) ?? NO_NOTES
+                    }
+                    favoriteLoading={favoriteLoading === verse.verse_number}
+                    deleteLoadingId={deleteLoading}
+                    saveLoading={saveLoading}
+                    isEditingMobile={mobileEditingVerse === verse.verse_number}
+                    noteContent={
+                      mobileEditingVerse === verse.verse_number
+                        ? currentNoteContent
+                        : NO_CONTENT
+                    }
+                    showFavoriteSignIn={
+                      signInPrompt?.verse === verse.verse_number &&
+                      signInPrompt.action === "favorite" &&
+                      !session
+                    }
+                    showNoteSignIn={
+                      signInPrompt?.verse === verse.verse_number &&
+                      signInPrompt.action === "note" &&
+                      !session
+                    }
+                    onOpen={openVersePanel}
+                    onToggleFavorite={toggleFavorite}
+                    onNoteAction={handleMobileNoteAction}
+                    onSaveNote={handleSaveNote}
+                    onCancelEdit={handleCancelMobileEdit}
+                    onDeleteNote={handleDeleteNote}
+                    onDismissSignIn={dismissSignIn}
+                    onNoteContentChange={setCurrentNoteContent}
+                  />
+                ))}
               </div>
             )}
+            <div className="mt-4">
+              <ChapterNav prev={prevChapter} next={nextChapter} />
+            </div>
           </div>
         </div>
 
@@ -537,9 +519,7 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
                         <button
                           onClick={() => {
                             setIsEditing(false);
-                            setCurrentNoteContent([
-                              { type: "paragraph", children: [{ text: "" }] },
-                            ]);
+                            setCurrentNoteContent(emptyNoteContent());
                           }}
                           className="px-3 py-1 bg-olive text-white rounded-lg text-sm"
                         >
