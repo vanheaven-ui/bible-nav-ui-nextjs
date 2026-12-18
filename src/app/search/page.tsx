@@ -32,7 +32,7 @@ const SearchPage = async ({ searchParams }: Props) => {
   }
 
   return (
-    <div className="relative min-h-screen bg-[#f9f5e7] text-[#2d2a26] p-4 md:p-8 pt-24 md:pt-32 overflow-hidden">
+    <div className="relative min-h-screen bg-parchment text-ink p-4 md:p-8 pt-24 md:pt-32 overflow-hidden">
       <PageBackground />
       <SearchExplorer
         initialQuery={query}

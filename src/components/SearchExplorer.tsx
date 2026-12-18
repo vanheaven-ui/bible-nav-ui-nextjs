@@ -125,11 +125,11 @@ const SearchExplorer: React.FC<SearchExplorerProps> = ({
             transition={{ delay: 0.1 }}
             className="text-center mb-16 mt-0 sm:mt-8"
           >
-            <h1 className="text-4xl sm:text-6xl font-extrabold text-[#6b705c] drop-shadow-md inline-flex items-center">
+            <h1 className="text-4xl sm:text-6xl font-extrabold text-olive drop-shadow-md inline-flex items-center">
               The Scripture Compass
-              <Compass className="w-10 h-10 ml-4 text-[#d4af37]" />
+              <Compass className="w-10 h-10 ml-4 text-gold" />
             </h1>
-            <p className="mt-2 text-xl italic text-[#a4161a]">
+            <p className="mt-2 text-xl italic text-crimson">
               Navigate the text, verse by verse.
             </p>
           </motion.div>
@@ -139,17 +139,17 @@ const SearchExplorer: React.FC<SearchExplorerProps> = ({
         <motion.div
           layout
           transition={{ type: "spring", stiffness: 700, damping: 40 }}
-          className="sticky top-4 z-20 p-3 bg-white/95 backdrop-blur-xl rounded-[3rem] shadow-2xl border border-[#6b705c]/10 max-w-3xl mx-auto"
+          className="sticky top-4 z-20 p-3 bg-white/95 backdrop-blur-xl rounded-[3rem] shadow-2xl border border-olive/10 max-w-3xl mx-auto"
         >
           <div className="flex w-full relative">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-[#a4161a]" />
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-crimson" />
             <input
               type="text"
               aria-label="Search for a Bible verse (e.g., John 3 or John 3:16)"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search by reference (e.g., John 3:16) or keywords"
-              className="flex-1 p-4 pl-12 rounded-full border border-[#6b705c]/30 shadow-md focus:outline-none focus:ring-4 focus:ring-[#a4161a]/40 text-lg text-[#2d2a26]"
+              className="flex-1 p-4 pl-12 rounded-full border border-olive/30 shadow-md focus:outline-none focus:ring-4 focus:ring-crimson/40 text-lg text-ink"
             />
           </div>
         </motion.div>
@@ -159,21 +159,21 @@ const SearchExplorer: React.FC<SearchExplorerProps> = ({
           <div className="min-h-[20vh] flex flex-col items-center justify-center">
             {loading && (
               <div className="flex justify-center my-12">
-                <Loader2 className="w-10 h-10 animate-spin text-[#a4161a]" />
-                <p className="ml-3 text-xl text-[#6b705c] font-semibold">
+                <Loader2 className="w-10 h-10 animate-spin text-crimson" />
+                <p className="ml-3 text-xl text-olive font-semibold">
                   Fetching your scripture...
                 </p>
               </div>
             )}
 
             {!loading && error && (
-              <p className="text-[#a4161a] mt-8 text-center text-lg p-4 bg-[#ffe6e6]/70 rounded-xl border border-[#a4161a]/50 max-w-lg mx-auto">
+              <p className="text-crimson mt-8 text-center text-lg p-4 bg-petal/70 rounded-xl border border-crimson/50 max-w-lg mx-auto">
                 {error}
               </p>
             )}
 
             {!loading && !error && results.length === 0 && !query && (
-              <p className="text-[#6b705c] text-center italic mt-8 text-xl max-w-lg mx-auto">
+              <p className="text-olive text-center italic mt-8 text-xl max-w-lg mx-auto">
                 Start your journey by typing a reference (e.g.,{" "}
                 <strong>John 3</strong>) or a keyword.
               </p>
@@ -203,15 +203,15 @@ const SearchExplorer: React.FC<SearchExplorerProps> = ({
                     onClick={() => handleVerseClick(r)}
                     className={`${getCardSpan(r.text.length)} ${getCardHeight(
                       r.text.length
-                    )} group p-5 rounded-xl shadow-lg border border-[#6b705c]/10 bg-white/70 backdrop-blur-sm
-                      cursor-pointer hover:shadow-2xl hover:border-[#d4af37] transition-all duration-300
+                    )} group p-5 rounded-xl shadow-lg border border-olive/10 bg-white/70 backdrop-blur-sm
+                      cursor-pointer hover:shadow-2xl hover:border-gold transition-all duration-300
                       transform hover:scale-[1.03] flex flex-col justify-between`}
                   >
-                    <p className="font-serif text-base italic leading-snug text-[#2d2a26] overflow-hidden">
+                    <p className="font-serif text-base italic leading-snug text-ink overflow-hidden">
                       {r.text}
                     </p>
-                    <div className="mt-4 pt-2 border-t border-[#d4af37]/50 flex justify-end">
-                      <span className="text-xs font-sans text-[#a4161a] font-bold">
+                    <div className="mt-4 pt-2 border-t border-gold/50 flex justify-end">
+                      <span className="text-xs font-sans text-crimson font-bold">
                         {r.book} {r.chapter}:{r.verse}
                       </span>
                     </div>
@@ -232,7 +232,7 @@ const SearchExplorer: React.FC<SearchExplorerProps> = ({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 40 }}
             transition={{ duration: 0.3 }}
-            className="fixed bottom-8 right-8 z-50 p-4 rounded-full bg-[#a4161a] text-white shadow-xl hover:bg-[#d4af37] hover:text-[#2d2a26] transition-all duration-300"
+            className="fixed bottom-8 right-8 z-50 p-4 rounded-full bg-crimson text-white shadow-xl hover:bg-gold hover:text-ink transition-all duration-300"
             aria-label="Scroll to top"
           >
             <ArrowUp className="w-6 h-6" />

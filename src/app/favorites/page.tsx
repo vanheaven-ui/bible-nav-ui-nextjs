@@ -82,16 +82,16 @@ const FavoritesPage: React.FC = () => {
     );
 
   return (
-    <div className="relative min-h-screen flex flex-col overflow-hidden text-[#2d2a26]">
+    <div className="relative min-h-screen flex flex-col overflow-hidden text-ink">
       <PageBackground />
 
       <div className="relative z-10 w-full max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-12 px-6 sm:px-10 lg:px-16 py-20">
         {/* Header */}
         <header className="space-y-6 lg:sticky lg:top-20">
-          <h1 className="text-4xl sm:text-6xl font-extrabold text-[#6b705c] leading-tight">
-            Treasured <span className="text-[#a4161a]">Verses</span>
+          <h1 className="text-4xl sm:text-6xl font-extrabold text-olive leading-tight">
+            Treasured <span className="text-crimson">Verses</span>
           </h1>
-          <p className="text-lg sm:text-xl font-light text-[#495057] max-w-lg">
+          <p className="text-lg sm:text-xl font-light text-taupe max-w-lg">
             A collection of scriptures you have marked as a source of
             inspiration and guidance.
           </p>
@@ -100,33 +100,33 @@ const FavoritesPage: React.FC = () => {
         {/* Favorites list */}
         <section
           className="relative w-full p-8 sm:p-10 rounded-3xl shadow-2xl space-y-8
-                            bg-gradient-to-br from-[#f9f5e7]/50 to-[#f9f5e7]/30 backdrop-blur-md border border-[#6b705c]/20
+                            bg-gradient-to-br from-parchment/50 to-parchment/30 backdrop-blur-md border border-olive/20
                             max-h-[80vh] overflow-y-auto custom-scrollbar"
         >
           {loading ? (
             <div className="flex flex-col items-center justify-center p-12">
-              <Loader2 size={48} className="animate-spin text-[#d4af37]" />
-              <p className="mt-4 text-center text-[#495057] text-lg font-semibold">
+              <Loader2 size={48} className="animate-spin text-gold" />
+              <p className="mt-4 text-center text-taupe text-lg font-semibold">
                 Loading your cherished verses...
               </p>
             </div>
           ) : error ? (
-            <div className="flex flex-col items-center justify-center gap-4 text-center p-12 text-[#a4161a]">
+            <div className="flex flex-col items-center justify-center gap-4 text-center p-12 text-crimson">
               <XCircle size={48} />
               <p className="text-lg font-semibold">{error}</p>
             </div>
           ) : favorites.length === 0 ? (
             <div className="flex flex-col items-center justify-center text-center space-y-6 p-12">
-              <h2 className="text-3xl font-bold text-[#6b705c]">
+              <h2 className="text-3xl font-bold text-olive">
                 Your Sacred Collection Awaits
               </h2>
-              <p className="text-[#495057] max-w-sm">
+              <p className="text-taupe max-w-sm">
                 Start your journey through the scriptures and save verses you
                 love. They will appear here.
               </p>
               <Link
                 href="/books"
-                className="mt-4 px-8 py-4 bg-[#a4161a] text-white font-semibold rounded-full shadow-lg hover:bg-[#822121] transition-all transform hover:scale-105"
+                className="mt-4 px-8 py-4 bg-crimson text-white font-semibold rounded-full shadow-lg hover:bg-wine transition-all transform hover:scale-105"
               >
                 Explore Books 📖
               </Link>
@@ -136,22 +136,22 @@ const FavoritesPage: React.FC = () => {
               {favorites.map((verse) => (
                 <div
                   key={verse.id}
-                  className="relative p-6 bg-[#f9f5e7]/80 rounded-2xl shadow-lg border border-[#6b705c]/20 flex flex-col justify-between 
-                             transition-all duration-300 cursor-pointer group hover:shadow-xl hover:border-[#d4af37] hover:bg-[#f9f5e7] hover:scale-[1.02]"
+                  className="relative p-6 bg-parchment/80 rounded-2xl shadow-lg border border-olive/20 flex flex-col justify-between 
+                             transition-all duration-300 cursor-pointer group hover:shadow-xl hover:border-gold hover:bg-parchment hover:scale-[1.02]"
                   onClick={() => handleVerseClick(verse)}
                 >
                   <div
                     className="absolute inset-0 rounded-2xl border-4 border-dashed border-transparent 
-                                  group-hover:border-[#d4af37]/70 transition-all duration-500 ease-out pointer-events-none"
+                                  group-hover:border-gold/70 transition-all duration-500 ease-out pointer-events-none"
                   />
                   <div>
-                    <p className="text-[#6b705c] font-bold text-xl">
+                    <p className="text-olive font-bold text-xl">
                       {verse.book} {verse.chapter}:{verse.verseNumber}
                     </p>
-                    <p className="mt-2 text-[#495057] italic leading-relaxed">
+                    <p className="mt-2 text-taupe italic leading-relaxed">
                       &quot;{verse.verseText}&quot;
                     </p>
-                    <p className="mt-4 text-[#d4af37] text-sm font-semibold">
+                    <p className="mt-4 text-gold text-sm font-semibold">
                       <span className="mr-2">Saved:</span>
                       {verse.createdAt.toLocaleDateString("en-US", dateOptions)}
                     </p>
@@ -162,7 +162,7 @@ const FavoritesPage: React.FC = () => {
                       handleDelete(verse.id);
                     }}
                     disabled={deleteLoadingId === verse.id}
-                    className="mt-6 px-4 py-2 bg-[#a4161a] text-white rounded-full hover:bg-[#822121] transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium"
+                    className="mt-6 px-4 py-2 bg-crimson text-white rounded-full hover:bg-wine transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium"
                   >
                     {deleteLoadingId === verse.id ? (
                       <>

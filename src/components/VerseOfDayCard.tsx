@@ -32,30 +32,30 @@ const VerseOfDayCard: React.FC<VerseOfDayCardProps> = ({ initialVerse }) => {
   }, [loading, isFlickering, refreshVerse]);
 
   return (
-    <section className="relative bg-gradient-to-br from-[#6b705c]/20 to-[#d4af37]/10 backdrop-blur-xl p-8 sm:p-10 rounded-3xl shadow-2xl border border-[#6b705c]/20">
+    <section className="relative bg-gradient-to-br from-olive/20 to-gold/10 backdrop-blur-xl p-8 sm:p-10 rounded-3xl shadow-2xl border border-olive/20">
       <span className="absolute top-4 left-6 text-6xl opacity-10 select-none">
         ❝
       </span>
-      <h2 className="text-2xl sm:text-3xl font-bold mb-6 flex items-center gap-2 text-[#a4161a]">
-        <span className="text-[#d4af37]">🕯️</span>
+      <h2 className="text-2xl sm:text-3xl font-bold mb-6 flex items-center gap-2 text-crimson">
+        <span className="text-gold">🕯️</span>
         Verse of the Day
       </h2>
-      <div className="font-serif text-lg md:text-xl italic text-[#2d2a26] leading-relaxed min-h-[8rem] text-center">
+      <div className="font-serif text-lg md:text-xl italic text-ink leading-relaxed min-h-[8rem] text-center">
         {loading || isFlickering ? (
-          <p className="text-[#495057] animate-pulse">
+          <p className="text-taupe animate-pulse">
             Lighting the candle for new guidance...
           </p>
         ) : error ? (
-          <p className="text-[#a4161a] font-sans">{error}</p>
+          <p className="text-crimson font-sans">{error}</p>
         ) : verseData ? (
           <>
             <p>&ldquo;{verseData.text}&rdquo;</p>
-            <p className="mt-4 text-sm font-sans text-[#6b705c] not-italic">
+            <p className="mt-4 text-sm font-sans text-olive not-italic">
               – {verseData.reference} ({verseData.version})
             </p>
           </>
         ) : (
-          <p className="text-[#6b705c] font-sans">No verse available today.</p>
+          <p className="text-olive font-sans">No verse available today.</p>
         )}
       </div>
 
@@ -69,8 +69,8 @@ const VerseOfDayCard: React.FC<VerseOfDayCardProps> = ({ initialVerse }) => {
             font-bold text-sm flex items-center gap-2
             ${
               loading || isFlickering
-                ? "bg-[#a4161a]/50 cursor-not-allowed"
-                : "bg-[#d4af37] text-[#2d2a26] hover:bg-[#a4161a] hover:text-white"
+                ? "bg-crimson/50 cursor-not-allowed"
+                : "bg-gold text-ink hover:bg-crimson hover:text-white"
             }
             ${isFlickering ? "animate-flicker-pulse" : ""}
           `}

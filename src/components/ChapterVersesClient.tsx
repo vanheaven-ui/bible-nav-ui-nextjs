@@ -19,6 +19,7 @@ import { Heart, FileText } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Descendant, Element, Text } from "slate";
 import { VERSE_HIGHLIGHT_DURATION_MS } from "@/lib/constants";
+import { colors } from "@/lib/themeColors";
 import NoteCard from "@/components/NoteCard";
 import Spinner from "@/components/Spinner";
 import NotePreview from "@/components/NotePreview";
@@ -28,7 +29,7 @@ import NotePreview from "@/components/NotePreview";
 const NoteEditor = dynamic(() => import("@/components/NoteEditor"), {
   loading: () => (
     <div
-      className="h-40 animate-pulse rounded-lg border border-[#6b705c]/20 bg-[#f9f5e7]/80"
+      className="h-40 animate-pulse rounded-lg border border-olive/20 bg-parchment/80"
       role="status"
       aria-label="Loading note editor"
     />
@@ -253,12 +254,12 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
       <div
         role="alert"
         onClick={(e) => e.stopPropagation()}
-        className="mt-2 flex items-center gap-2 rounded-lg border border-[#d4af37]/50 bg-[#fdf6e3] px-2 py-1.5"
+        className="mt-2 flex items-center gap-2 rounded-lg border border-gold/50 bg-cream px-2 py-1.5"
       >
-        <span className="text-xs text-[#495057]">Sign in to save</span>
+        <span className="text-xs text-taupe">Sign in to save</span>
         <Link
           href="/login"
-          className="rounded text-xs font-semibold text-[#a4161a] underline underline-offset-2 hover:text-[#822121] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#a4161a]"
+          className="rounded text-xs font-semibold text-crimson underline underline-offset-2 hover:text-wine focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
         >
           Sign in
         </Link>
@@ -268,7 +269,7 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
             setSignInPrompt(null);
           }}
           aria-label="Dismiss sign-in prompt"
-          className="ml-auto rounded p-0.5 text-[#6b705c] hover:text-[#a4161a] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#a4161a]"
+          className="ml-auto rounded p-0.5 text-olive hover:text-crimson focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
         >
           ✕
         </button>
@@ -276,22 +277,22 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
     ) : null;
 
   return (
-    <div className="relative min-h-screen flex text-[#495057]">
+    <div className="relative min-h-screen flex text-taupe">
       <div
         className="absolute inset-0 -z-20 bg-cover bg-center"
         style={{ backgroundImage: "url('/images/parchment-bg.webp')" }}
       />
-      <div className="absolute inset-0 -z-10 bg-[#f9f5e7]/85" />
+      <div className="absolute inset-0 -z-10 bg-parchment/85" />
 
       <div className="flex w-full h-screen">
         {/* Left: Verse cards */}
         <div className="flex-1 overflow-y-auto h-screen">
-          <div className="sticky top-0 z-10 bg-[#f9f5e7]/95 p-6 border-b border-[#6b705c]/20">
-            <h1 className="text-3xl sm:text-4xl font-extrabold text-[#6b705c]">
+          <div className="sticky top-0 z-10 bg-parchment/95 p-6 border-b border-olive/20">
+            <h1 className="text-3xl sm:text-4xl font-extrabold text-olive">
               {bookName} {chapterNumber}
             </h1>
             {userDataError && (
-              <p className="mt-2 text-sm text-[#a4161a]" role="alert">
+              <p className="mt-2 text-sm text-crimson" role="alert">
                 {userDataError}
               </p>
             )}
@@ -299,7 +300,7 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
 
           <div className="p-6">
             {verses.length === 0 ? (
-              <p className="text-[#a4161a]">No verses found for this chapter.</p>
+              <p className="text-crimson">No verses found for this chapter.</p>
             ) : (
               <div
                 className={`grid gap-4 auto-rows-max transition-all duration-500 ${
@@ -336,18 +337,18 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
                       onClick={() => openVersePanel(verse)}
                       layout
                       whileHover={{ scale: 1.03 }}
-                      className={`flex flex-col p-4 rounded-xl cursor-pointer shadow border border-[#6b705c]/30 bg-[#f9f5e7]/60 transition-all duration-300 ${
+                      className={`flex flex-col p-4 rounded-xl cursor-pointer shadow border border-olive/30 bg-parchment/60 transition-all duration-300 ${
                         highlightVerse === verse.verse_number
-                          ? "bg-[#ffe6e6]/70 border-[#a4161a] ring-2 ring-[#a4161a]/50"
+                          ? "bg-petal/70 border-crimson ring-2 ring-crimson/50"
                           : ""
                       } ${
                         isFav || verseNotes.length > 0
-                          ? "border-[#d4af37] shadow-lg"
+                          ? "border-gold shadow-lg"
                           : ""
                       }`}
                     >
                       <div className="flex justify-between items-start mb-2">
-                        <span className="font-bold text-[#a4161a]">
+                        <span className="font-bold text-crimson">
                           {verse.verse_number}
                         </span>
 
@@ -356,14 +357,14 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
                             <div title={`${verseNotes.length} Note(s)`}>
                               <FileText
                                 size={16}
-                                className="text-[#d4af37] flex-shrink-0"
+                                className="text-gold flex-shrink-0"
                                 aria-label={`${verseNotes.length} Note(s)`}
                               />
                             </div>
                           )}
 
                           {favoriteLoading === verse.verse_number ? (
-                            <Spinner size={5} color="#a4161a" />
+                            <Spinner size={5} color={colors.crimson} />
                           ) : (
                             <motion.div
                               onClick={(e) => {
@@ -380,8 +381,8 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
                             >
                               <Heart
                                 size={20}
-                                stroke={isFav ? "#a4161a" : "#6b705c"}
-                                fill={isFav ? "#a4161a" : "none"}
+                                stroke={isFav ? colors.crimson : colors.olive}
+                                fill={isFav ? colors.crimson : "none"}
                                 className="cursor-pointer transition-colors"
                                 aria-label={heartTitle}
                               />
@@ -399,7 +400,7 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
                         <div className="mt-2 space-y-1">
                           <NotePreview note={verseNotes[0]} />
                           {verseNotes.length > 1 && (
-                            <span className="text-xs text-[#6b705c] block pl-2 italic">
+                            <span className="text-xs text-olive block pl-2 italic">
                               + {verseNotes.length - 1} more note(s)...
                             </span>
                           )}
@@ -442,7 +443,7 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
                                     },
                                   ]);
                                 }}
-                                className="px-3 py-1 bg-[#6b705c] text-white rounded-lg text-sm"
+                                className="px-3 py-1 bg-olive text-white rounded-lg text-sm"
                               >
                                 Cancel
                               </button>
@@ -451,7 +452,7 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
                                   e.stopPropagation();
                                   handleSaveNote(verse.verse_number);
                                 }}
-                                className="px-3 py-1 bg-[#a4161a] text-white rounded-lg text-sm"
+                                className="px-3 py-1 bg-crimson text-white rounded-lg text-sm"
                                 disabled={saveLoading}
                               >
                                 {saveLoading ? (
@@ -476,7 +477,7 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
                               setMobileEditingVerse(verse.verse_number);
                               setSelectedVerse(null);
                             }}
-                            className="px-2 py-1 bg-[#a4161a] text-white rounded text-sm flex-1 w-full"
+                            className="px-2 py-1 bg-crimson text-white rounded text-sm flex-1 w-full"
                           >
                             + Add Note
                           </button>
@@ -498,18 +499,18 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
               animate={{ x: 0 }}
               exit={{ x: "100%" }}
               transition={{ type: "tween", duration: 0.3 }}
-              className="hidden sm:flex w-1/2 bg-[#fdf6e3]/95 border-l border-[#d4af37]/30 shadow-xl flex-col h-screen sticky top-0"
+              className="hidden sm:flex w-1/2 bg-cream/95 border-l border-gold/30 shadow-xl flex-col h-screen sticky top-0"
             >
               <div className="flex-1 overflow-y-auto">
-                <div className="p-4 flex justify-between items-center border-b border-[#6b705c]/20 bg-[#fdf6e3] sticky top-0 z-10">
+                <div className="p-4 flex justify-between items-center border-b border-olive/20 bg-cream sticky top-0 z-10">
                   <h2 className="text-lg sm:text-xl font-semibold">
                     {bookName} {chapterNumber}:{selectedVerse.verse_number}
                   </h2>
                   <button onClick={() => setSelectedVerse(null)}>✕</button>
                 </div>
 
-                <div className="p-4 border-b border-[#6b705c]/20 bg-[#fdf6e3]">
-                  <p className="text-[#495057]">{selectedVerse.text}</p>
+                <div className="p-4 border-b border-olive/20 bg-cream">
+                  <p className="text-taupe">{selectedVerse.text}</p>
                 </div>
 
                 <div className="p-4 space-y-3">
@@ -540,13 +541,13 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
                               { type: "paragraph", children: [{ text: "" }] },
                             ]);
                           }}
-                          className="px-3 py-1 bg-[#6b705c] text-white rounded-lg text-sm"
+                          className="px-3 py-1 bg-olive text-white rounded-lg text-sm"
                         >
                           Cancel
                         </button>
                         <button
                           onClick={() => handleSaveNote()}
-                          className="px-3 py-1 bg-[#a4161a] text-white rounded-lg text-sm"
+                          className="px-3 py-1 bg-crimson text-white rounded-lg text-sm"
                           disabled={saveLoading}
                         >
                           {saveLoading ? (
@@ -569,7 +570,7 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
                         }
                         setIsEditing(true);
                       }}
-                      className="px-3 py-1 bg-[#a4161a] text-white rounded-lg text-sm w-full"
+                      className="px-3 py-1 bg-crimson text-white rounded-lg text-sm w-full"
                     >
                       + Add Note
                     </button>
