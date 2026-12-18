@@ -3,6 +3,12 @@ const VERSE_OF_THE_DAY_API_URL =
   "https://beta.ourmanna.com/api/v1/get?format=json&order=daily";
 const BIBLE_API_BASE_URL = "https://bible-api.com/";
 const BIBLE_SUPERSEARCH_API_BASE_URL = "https://api.biblesupersearch.com/api/";
+// The query endpoint is the API root itself (no /search path) — see
+// https://api.biblesupersearch.com/documentation
+const BIBLE_SUPERSEARCH_QUERY_URL = BIBLE_SUPERSEARCH_API_BASE_URL.replace(
+  /\/$/,
+  ""
+);
 
 const API_TIMEOUT_MS = 8000;
 const BIBLE_API_CACHE_TTL_S = 12 * 60 * 60; // 12 hours in seconds
@@ -72,12 +78,15 @@ interface BibleApiSearchResponse {
   verses: { book_name: string; chapter: number; verse: number; text: string }[];
 }
 
+// Bible SuperSearch nests verse text by translation → chapter → verse.
 interface SuperSearchResponse {
-  results: {
-    book: string;
-    chapter: number;
-    verse: number;
-    text: string;
+  errors?: string[];
+  results?: {
+    book_name: string;
+    verses?: Record<
+      string,
+      Record<string, Record<string, { text?: string }>>
+    >;
   }[];
 }
 
@@ -103,12 +112,15 @@ interface SuperSearchChapterApiResponse {
 }
 
 // ---------- Fetch Helper with Next.js cache + timeout ----------
-async function fetchJson<T>(
+// Returns the HTTP status plus parsed body even for non-2xx responses, so
+// callers can distinguish "upstream failed" from "genuinely empty". Returns
+// null only on network error, timeout, or caller abort.
+async function fetchJsonOutcome<T>(
   url: string,
   revalidate = BIBLE_API_CACHE_TTL_S,
   signal?: AbortSignal,
   timeoutMs = API_TIMEOUT_MS
-): Promise<T | null> {
+): Promise<{ status: number; data: T | null } | null> {
   const timeout = AbortSignal.timeout(timeoutMs);
   const combined = signal
     ? AbortSignal.any([signal, timeout])
@@ -119,15 +131,34 @@ async function fetchJson<T>(
       signal: combined,
       next: { revalidate },
     });
-    if (!response.ok)
-      throw new Error(`Fetch failed: ${response.status} ${response.statusText}`);
-    return (await response.json()) as T;
+    let data: T | null = null;
+    try {
+      data = (await response.json()) as T;
+    } catch {
+      // Non-JSON error body — status alone is enough for callers.
+    }
+    return { status: response.status, data };
   } catch (error) {
     // Caller-initiated aborts (unmount/refresh) are expected — stay quiet.
     if (signal?.aborted) return null;
     console.error("Fetch error:", error);
     return null;
   }
+}
+
+async function fetchJson<T>(
+  url: string,
+  revalidate = BIBLE_API_CACHE_TTL_S,
+  signal?: AbortSignal,
+  timeoutMs = API_TIMEOUT_MS
+): Promise<T | null> {
+  const outcome = await fetchJsonOutcome<T>(url, revalidate, signal, timeoutMs);
+  if (!outcome) return null;
+  if (outcome.status < 200 || outcome.status >= 300) {
+    console.error("Fetch error:", `HTTP ${outcome.status}`);
+    return null;
+  }
+  return outcome.data;
 }
 
 // ---------- Canonical book order (matches Bible SuperSearch API names) ----------
@@ -191,6 +222,53 @@ const REFERENCE_PATTERN = new RegExp(
 
 export function isBibleReference(query: string): boolean {
   return REFERENCE_PATTERN.test(query.trim());
+}
+
+// ---------- Reference parsing (for "Go to reference" search result) ----------
+
+export interface ParsedReference {
+  book: string; // canonical BOOK_ORDER name
+  chapter: number;
+  verse: number | null;
+}
+
+const REFERENCE_PARSE_PATTERN = new RegExp(
+  `^(${[...BOOK_ORDER, ...BOOK_ALIASES].map(escapeRe).join("|")})\\s+(\\d+)(?::(\\d+))?$`,
+  "i"
+);
+
+// Parses "<book> <chapter>[:<verse>]" into canonical book/chapter/verse.
+// Returns null for non-references and for chapters outside BOOK_CHAPTERS.
+export function parseBibleReference(query: string): ParsedReference | null {
+  const match = REFERENCE_PARSE_PATTERN.exec(query.trim());
+  if (!match) return null;
+
+  const [, rawBook, rawChapter, rawVerse] = match;
+  const key = rawBook.toLowerCase();
+  const book =
+    BOOK_ORDER.find((b) => b.toLowerCase() === key) ??
+    REFERENCE_ALIASES[key];
+  if (!book) return null;
+
+  const chapter = Number(rawChapter);
+  const chapterCount = BOOK_CHAPTERS[book];
+  if (!chapterCount || chapter < 1 || chapter > chapterCount) return null;
+
+  const verse = rawVerse === undefined ? null : Number(rawVerse);
+  if (verse !== null && (verse < 1 || verse > 200)) return null;
+
+  return { book, chapter, verse };
+}
+
+// Builds the chapter deep-link used across the app. Verse targets use the
+// #verse-N hash (supported by the chapter page alongside ?verse=N).
+export function buildChapterVerseHref(ref: {
+  book: string;
+  chapter: number;
+  verse?: number | null;
+}): string {
+  const base = `/books/${encodeURIComponent(ref.book)}/${ref.chapter}`;
+  return ref.verse ? `${base}#verse-${ref.verse}` : base;
 }
 
 // ---------- Static Book Short Names ----------
@@ -417,6 +495,32 @@ export async function fetchBibleChapter(
   };
 }
 
+// Maps the SuperSearch nested shape (verses → bible → chapter → verse →
+// { text }) into flat SearchResults. Handles multi-verse ranges because it
+// iterates every entry rather than trusting chapter_verse.
+function mapSuperSearchResults(
+  data: SuperSearchResponse | null,
+  version: string
+): SearchResult[] {
+  const results: SearchResult[] = [];
+  for (const item of data?.results ?? []) {
+    const bibleVerses =
+      item.verses?.[version] ?? Object.values(item.verses ?? {})[0];
+    for (const [chapter, verses] of Object.entries(bibleVerses ?? {})) {
+      for (const [verse, entry] of Object.entries(verses ?? {})) {
+        if (!entry?.text) continue;
+        results.push({
+          book: item.book_name,
+          chapter: Number(chapter),
+          verse: Number(verse),
+          text: entry.text,
+        });
+      }
+    }
+  }
+  return results;
+}
+
 // Enhanced Keyword + Reference Search
 export async function searchBibleVerses(
   query: string,
@@ -429,44 +533,57 @@ export async function searchBibleVerses(
 
   if (isReference) {
     const reference = REFERENCE_ALIASES[trimmed.toLowerCase()] ?? trimmed;
-    const data = await fetchJson<BibleApiSearchResponse>(
+    const outcome = await fetchJsonOutcome<BibleApiSearchResponse>(
       `${BIBLE_API_BASE_URL}${encodeURIComponent(reference)}?translation=${version}`,
       0 // no cache for search results
     );
+    if (!outcome) throw new Error("Search request failed");
+    if (outcome.status < 200 || outcome.status >= 300) {
+      throw new Error(`Search failed: HTTP ${outcome.status}`);
+    }
     return (
-      data?.verses?.map((v) => ({
+      outcome.data?.verses?.map((v) => ({
         book: v.book_name,
         chapter: v.chapter,
         verse: v.verse,
         text: v.text,
       })) ?? []
     );
-  } else {
-    const keywordUrl = `${BIBLE_SUPERSEARCH_API_BASE_URL}search?bible=${version}&query=${encodeURIComponent(
-      trimmed
-    )}`;
-    const data = await fetchJson<SuperSearchResponse>(keywordUrl, 0);
+  }
 
-    if (!data?.results?.length) {
-      const fallback = await fetchJson<BibleApiSearchResponse>(
-        `${BIBLE_API_BASE_URL}${encodeURIComponent(trimmed)}?translation=${version}`,
-        0
-      );
-      return (
-        fallback?.verses?.map((v) => ({
-          book: v.book_name,
-          chapter: v.chapter,
-          verse: v.verse,
-          text: v.text,
-        })) ?? []
-      );
-    }
+  const keywordUrl = `${BIBLE_SUPERSEARCH_QUERY_URL}?bible=${version}&search=${encodeURIComponent(
+    trimmed
+  )}`;
+  const outcome = await fetchJsonOutcome<SuperSearchResponse>(keywordUrl, 0);
 
-    return data.results.map((v) => ({
-      book: v.book,
+  if (!outcome) throw new Error("Search request failed");
+
+  // SuperSearch returns HTTP 400 + errors:["Your search produced no results."]
+  // for a genuine empty result — that is NOT an upstream failure.
+  const noResults =
+    outcome.data?.errors?.some((e) => /no results/i.test(e)) ?? false;
+  if (outcome.status === 400 && noResults) return [];
+  if (outcome.status < 200 || outcome.status >= 300) {
+    throw new Error(`Search failed: HTTP ${outcome.status}`);
+  }
+
+  const results = mapSuperSearchResults(outcome.data, version);
+  if (results.length > 0) return results;
+
+  // 2xx but nothing mapped — best-effort fallback to bible-api.com.
+  const fallback = await fetchJsonOutcome<BibleApiSearchResponse>(
+    `${BIBLE_API_BASE_URL}${encodeURIComponent(trimmed)}?translation=${version}`,
+    0
+  );
+  if (!fallback || fallback.status < 200 || fallback.status >= 300) {
+    return [];
+  }
+  return (
+    fallback.data?.verses?.map((v) => ({
+      book: v.book_name,
       chapter: v.chapter,
       verse: v.verse,
       text: v.text,
-    }));
-  }
+    })) ?? []
+  );
 }
