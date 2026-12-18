@@ -82,12 +82,16 @@ export async function makeLocalApiRequest<T>(
   const text = await response.text();
 
   if (!response.ok) {
+    let message = `API Error: ${response.status}`;
     try {
       const errorData: { error?: string } = JSON.parse(text);
-      throw new Error(errorData.error || `API Error: ${response.status}`);
+      if (errorData.error) message = errorData.error;
     } catch {
-      throw new Error(text || `API Error: ${response.status}`);
+      if (text) message = text;
     }
+    const err = new Error(message) as Error & { status?: number };
+    err.status = response.status;
+    throw err;
   }
 
   try {
