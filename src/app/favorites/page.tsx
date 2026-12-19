@@ -84,9 +84,10 @@ const FavoritesPage: React.FC = () => {
     removeButtonRefs.current.get(id)?.focus();
   };
 
-  // Optimistic removal with rollback on failure.
+  // Optimistic removal with rollback on failure (restores original index).
   const handleDelete = async (id: string) => {
-    const removed = favorites.find((v) => v.id === id);
+    const removedIndex = favorites.findIndex((v) => v.id === id);
+    const removed = favorites[removedIndex];
     setConfirmingId(null);
     setActionError(null);
     setFavorites((prev) => prev.filter((v) => v.id !== id));
@@ -96,9 +97,12 @@ const FavoritesPage: React.FC = () => {
     } catch (err) {
       console.error(err);
       if (removed) {
-        setFavorites((prev) =>
-          prev.some((v) => v.id === id) ? prev : [...prev, removed]
-        );
+        setFavorites((prev) => {
+          if (prev.some((v) => v.id === id)) return prev;
+          const next = [...prev];
+          next.splice(Math.min(removedIndex, next.length), 0, removed);
+          return next;
+        });
       }
       setActionError("Failed to delete the verse. It has been restored.");
       removeButtonRefs.current.get(id)?.focus();
@@ -253,13 +257,13 @@ const FavoritesPage: React.FC = () => {
                       </span>
                       <button
                         onClick={() => cancelDelete(verse.id)}
+                        autoFocus
                         className="px-4 py-2 border border-olive/40 text-olive rounded-full text-sm font-medium hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
                       >
                         Cancel
                       </button>
                       <button
                         onClick={() => handleDelete(verse.id)}
-                        autoFocus
                         className="px-4 py-2 bg-crimson text-white rounded-full text-sm font-medium hover:bg-wine focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
                       >
                         Remove
