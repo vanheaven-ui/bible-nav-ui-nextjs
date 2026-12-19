@@ -184,8 +184,4 @@ export async function deleteNote(noteId: string): Promise<{ message: string }> {
   );
 }
 
-// -------------------- AI --------------------
 
-export async function askAI(prompt: string): Promise<{ answer: string }> {
-  return makeLocalApiRequest<{ answer: string }>("/api/ai", "POST", { prompt });
-}

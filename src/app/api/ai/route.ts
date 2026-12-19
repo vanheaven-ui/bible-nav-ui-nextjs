@@ -1,16 +1,24 @@
 import { NextResponse } from "next/server";
-import { GoogleGenerativeAI } from "@google/generative-ai";
 import { auth } from "@/lib/auth";
 import { clientIp, rateLimit } from "@/lib/rateLimit";
 import {
-  aiPromptSchema,
+  aiChatRequestSchema,
   badRequest,
   parseJsonBody,
   tooManyRequests,
 } from "@/lib/validation";
+import { streamGeminiText, type AiChatMessage } from "@/lib/gemini";
 
-const SYSTEM_INSTRUCTION =
-  "You are a helpful and knowledgeable Bible expert. Your purpose is to answer user questions about the Bible concisely and accurately. Use your deep understanding of biblical texts, characters, and theological concepts to provide helpful and insightful responses. Please format your responses clearly using markdown.";
+const SSE_HEADERS = {
+  "Content-Type": "text/event-stream; charset=utf-8",
+  "Cache-Control": "no-cache, no-transform",
+  "X-Accel-Buffering": "no",
+  Connection: "keep-alive",
+};
+
+function sseEncode(event: Record<string, unknown>): Uint8Array {
+  return new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`);
+}
 
 export async function POST(req: Request) {
   const session = await auth();
@@ -31,41 +39,70 @@ export async function POST(req: Request) {
     return tooManyRequests(limit.retryAfterSeconds ?? 60);
   }
 
+  const body = await parseJsonBody(req);
+  const parsed = aiChatRequestSchema.safeParse(body);
+  if (!parsed.success) {
+    return badRequest(
+      body === null
+        ? "Invalid JSON body"
+        : (parsed.error.issues[0]?.message ?? "Invalid chat messages.")
+    );
+  }
+  const messages: AiChatMessage[] = parsed.data.messages;
+
+  // Prime the generator before committing to a streamed response so failures
+  // that happen before the first token still return a JSON error.
+  const generator = streamGeminiText(messages, geminiAPIKey);
+  let first: IteratorResult<string>;
   try {
-    const body = await parseJsonBody(req);
-    const parsed = aiPromptSchema.safeParse(body);
-    if (!parsed.success) {
-      return badRequest(
-        body === null ? "Invalid JSON body" : (parsed.error.issues[0]?.message ?? "Invalid or missing prompt.")
-      );
-    }
-    const { prompt } = parsed.data;
-
-    const genAI = new GoogleGenerativeAI(geminiAPIKey);
-    const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
-
-    const result = await model.generateContent({
-      contents: [
-        {
-          role: "user",
-          parts: [{ text: prompt }],
-        },
-      ],
-      systemInstruction: {
-        role: "system",
-        parts: [{ text: SYSTEM_INSTRUCTION }],
-      },
-    });
-
-    const response = result.response;
-    const text = response.text();
-
-    return NextResponse.json({ answer: text });
-  } catch (error) {
-    console.error("AI API Error:", error);
+    first = await generator.next();
+  } catch {
     return NextResponse.json(
       { error: "Failed to generate a response." },
       { status: 500 }
     );
   }
+  if (first.done) {
+    return NextResponse.json(
+      { error: "The AI returned an empty response. Please try again." },
+      { status: 500 }
+    );
+  }
+
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      try {
+        controller.enqueue(sseEncode({ type: "token", text: first.value }));
+        for await (const text of generator) {
+          controller.enqueue(sseEncode({ type: "token", text }));
+        }
+        controller.enqueue(sseEncode({ type: "done" }));
+      } catch {
+        // Mid-stream failure: end cleanly with an error event the client
+        // renders inline (headers are already sent, so JSON is impossible).
+        try {
+          controller.enqueue(
+            sseEncode({
+              type: "error",
+              message: "The AI response was interrupted. Please try again.",
+            })
+          );
+        } catch {
+          // Controller already closed/cancelled.
+        }
+      } finally {
+        try {
+          controller.close();
+        } catch {
+          // Already closed.
+        }
+      }
+    },
+    cancel() {
+      // Client disconnected or aborted — stop pulling from Gemini.
+      void generator.return(undefined);
+    },
+  });
+
+  return new Response(stream, { headers: SSE_HEADERS });
 }
