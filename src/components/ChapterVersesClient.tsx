@@ -29,6 +29,7 @@ import NoteCard from "@/components/NoteCard";
 import Spinner from "@/components/Spinner";
 import VerseCard from "@/components/VerseCard";
 import ChapterNav from "@/components/ChapterNav";
+import ReadingProgress from "@/components/ReadingProgress";
 import type { ChapterRef } from "@/lib/chapterNav";
 
 // The Slate editor (slate + slate-react) only renders while editing a note —
@@ -104,6 +105,7 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
   const highlightTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const userDataRequest = useRef(0);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   // In-flight favorite toggles per verse — blocks double-clicks without
   // changing callback identity (keeps VerseCard memoization intact).
   const favoritePending = useRef(new Set<number>());
@@ -446,9 +448,13 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
       />
       <div className="absolute inset-0 -z-10 bg-parchment/85" />
 
+      <ReadingProgress scrollRef={scrollContainerRef} />
       <div className="flex w-full h-screen">
         {/* Left: Verse cards */}
-        <div className="flex-1 overflow-y-auto h-screen">
+        <div
+          ref={scrollContainerRef}
+          className="flex-1 overflow-y-auto h-screen"
+        >
           <div className="sticky top-0 z-10 bg-parchment/95 p-6 border-b border-olive/20">
             <h1
               ref={headingRef}
@@ -501,6 +507,8 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
                   <VerseCard
                     key={verse.verse_number}
                     verse={verse}
+                    bookName={bookName}
+                    chapterNumber={chapterNumber}
                     isFav={favoriteVerseNumbers.has(verse.verse_number)}
                     isHighlighted={highlightVerse === verse.verse_number}
                     verseNotes={

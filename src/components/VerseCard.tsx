@@ -1,14 +1,19 @@
 "use client";
 
-import React from "react";
+import React, { useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { Heart, FileText } from "lucide-react";
+import { Copy, Heart, Share2, FileText } from "lucide-react";
 import { motion } from "framer-motion";
 import type { Descendant } from "slate";
 import type { Verse } from "@/lib/bibleApi";
 import type { Note } from "@/lib/backendApi";
 import { colors } from "@/lib/themeColors";
+import {
+  buildVerseUrl,
+  copyTextToClipboard,
+  formatVerseShareText,
+} from "@/lib/verseShare";
 import NoteCard from "@/components/NoteCard";
 import Spinner from "@/components/Spinner";
 import NotePreview from "@/components/NotePreview";
@@ -27,6 +32,8 @@ const NoteEditor = dynamic(() => import("@/components/NoteEditor"), {
 
 export interface VerseCardProps {
   verse: Verse;
+  bookName: string;
+  chapterNumber: number;
   isFav: boolean;
   isHighlighted: boolean;
   verseNotes: Note[];
@@ -80,6 +87,8 @@ function SignInPrompt({ onDismiss }: { onDismiss: () => void }) {
 // omitted — it forced every card to re-measure on grid reflow.
 const VerseCard = React.memo(function VerseCard({
   verse,
+  bookName,
+  chapterNumber,
   isFav,
   isHighlighted,
   verseNotes,
@@ -100,6 +109,59 @@ const VerseCard = React.memo(function VerseCard({
   onNoteContentChange,
 }: VerseCardProps) {
   const heartTitle = isFav ? "Remove from Favorites" : "Add to Favorites";
+  const [shareStatus, setShareStatus] = useState<
+    "idle" | "copied" | "link-copied" | "failed"
+  >("idle");
+  const shareTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const announce = (status: typeof shareStatus) => {
+    setShareStatus(status);
+    if (shareTimer.current) clearTimeout(shareTimer.current);
+    shareTimer.current = setTimeout(() => setShareStatus("idle"), 2000);
+  };
+
+  const shareText = formatVerseShareText(
+    verse.text,
+    bookName,
+    chapterNumber,
+    verse.verse_number
+  );
+  const verseUrl = buildVerseUrl(bookName, chapterNumber, verse.verse_number);
+
+  const handleCopy = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const ok = await copyTextToClipboard(shareText);
+    announce(ok ? "copied" : "failed");
+  };
+
+  const handleShare = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (typeof navigator !== "undefined" && navigator.share) {
+      try {
+        await navigator.share({
+          title: `${bookName} ${chapterNumber}:${verse.verse_number}`,
+          text: shareText,
+          url: verseUrl,
+        });
+        return;
+      } catch (err) {
+        // User dismissed the share sheet — not an error.
+        if ((err as Error).name === "AbortError") return;
+      }
+    }
+    // No Web Share API (or it failed) → copy the verse link instead.
+    const ok = await copyTextToClipboard(verseUrl);
+    announce(ok ? "link-copied" : "failed");
+  };
+
+  const shareLabel =
+    shareStatus === "copied"
+      ? "Copied"
+      : shareStatus === "link-copied"
+        ? "Link copied"
+        : shareStatus === "failed"
+          ? "Copy failed"
+          : null;
 
   return (
     <motion.div
@@ -121,7 +183,25 @@ const VerseCard = React.memo(function VerseCard({
           {verse.verse_number}
         </span>
 
-        <div className="flex items-center space-x-2">
+        <div className="flex items-center space-x-1">
+          <button
+            type="button"
+            onClick={handleCopy}
+            aria-label={`Copy ${bookName} ${chapterNumber}:${verse.verse_number}`}
+            title="Copy verse"
+            className="rounded p-1 text-olive hover:text-crimson hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+          >
+            <Copy size={15} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={handleShare}
+            aria-label={`Share ${bookName} ${chapterNumber}:${verse.verse_number}`}
+            title="Share verse"
+            className="rounded p-1 text-olive hover:text-crimson hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+          >
+            <Share2 size={15} aria-hidden="true" />
+          </button>
           {verseNotes.length > 0 && (
             <div title={`${verseNotes.length} Note(s)`}>
               <FileText
@@ -159,6 +239,10 @@ const VerseCard = React.memo(function VerseCard({
           )}
         </div>
       </div>
+
+      <p role="status" aria-live="polite" className="min-h-4 text-xs text-olive">
+        {shareLabel ?? ""}
+      </p>
 
       {showFavoriteSignIn && <SignInPrompt onDismiss={onDismissSignIn} />}
 
