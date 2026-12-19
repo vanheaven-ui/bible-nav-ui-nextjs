@@ -271,6 +271,22 @@ export function buildChapterVerseHref(ref: {
   return ref.verse ? `${base}#verse-${ref.verse}` : base;
 }
 
+// Wraps "Book Chapter:Verse" mentions (canonical books + aliases only) in
+// markdown links to the app's chapter deep-links. Anything that doesn't
+// parse as a real reference is left as plain text.
+const LINKIFY_PATTERN = new RegExp(
+  `\\b(?:${[...BOOK_ORDER, ...BOOK_ALIASES].map(escapeRe).join("|")})\\s+\\d+:\\d+\\b`,
+  "g"
+);
+
+export function linkifyBibleReferences(text: string): string {
+  return text.replace(LINKIFY_PATTERN, (match) => {
+    const ref = parseBibleReference(match);
+    if (!ref?.verse) return match;
+    return `[${match}](${buildChapterVerseHref(ref)})`;
+  });
+}
+
 // ---------- Static Book Short Names ----------
 const bookShortNames: Record<string, string> = {
   Genesis: "Gen",

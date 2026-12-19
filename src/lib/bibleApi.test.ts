@@ -4,6 +4,7 @@ import {
   fetchVerseOfTheDayServer,
   isBibleReference,
   isOldTestamentBook,
+  linkifyBibleReferences,
   parseBibleReference,
   searchBibleVerses,
   VERSE_OF_DAY_FALLBACK,
@@ -280,5 +281,25 @@ describe("buildChapterVerseHref", () => {
     expect(
       buildChapterVerseHref({ book: "1 Corinthians", chapter: 13, verse: 4 })
     ).toBe("/books/1%20Corinthians/13#verse-4");
+  });
+});
+
+describe("linkifyBibleReferences", () => {
+  it("wraps valid references in markdown deep-links", () => {
+    expect(linkifyBibleReferences("See John 3:16 for details.")).toBe(
+      "See [John 3:16](/books/John/3#verse-16) for details."
+    );
+  });
+
+  it("handles multi-word and numbered books", () => {
+    expect(linkifyBibleReferences("1 Corinthians 13:4 and Psalm 23:1")).toBe(
+      "[1 Corinthians 13:4](/books/1%20Corinthians/13#verse-4) and [Psalm 23:1](/books/Psalms/23#verse-1)"
+    );
+  });
+
+  it("leaves non-references and invalid chapters untouched", () => {
+    expect(linkifyBibleReferences("John 99:1 and not a ref 3:16")).toBe(
+      "John 99:1 and not a ref 3:16"
+    );
   });
 });

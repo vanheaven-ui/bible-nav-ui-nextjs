@@ -1,6 +1,14 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { aiChatRequestSchema } from "./validation";
-import { streamAiChat, AiRequestError, truncateAfterLastUser } from "./aiStream";
+import {
+  aiActionRequestSchema,
+  aiChatRequestSchema,
+} from "./validation";
+import {
+  streamAiAction,
+  streamAiChat,
+  AiRequestError,
+  truncateAfterLastUser,
+} from "./aiStream";
 
 // ---------- Request schema ----------
 
@@ -49,6 +57,87 @@ describe("aiChatRequestSchema", () => {
     expect(
       aiChatRequestSchema.safeParse({ messages: [msg("user", "x".repeat(4001))] })
         .success
+    ).toBe(false);
+  });
+});
+
+// ---------- Action request schema ----------
+
+describe("aiActionRequestSchema", () => {
+  it("accepts explain_verse with book/chapter/verse", () => {
+    expect(
+      aiActionRequestSchema.safeParse({
+        action: "explain_verse",
+        book: "John",
+        chapter: 3,
+        verse: 16,
+      }).success
+    ).toBe(true);
+  });
+
+  it("accepts summarize_notes without a verse", () => {
+    expect(
+      aiActionRequestSchema.safeParse({
+        action: "summarize_notes",
+        book: "Romans",
+        chapter: 8,
+      }).success
+    ).toBe(true);
+  });
+
+  it("rejects unknown books and out-of-range chapters", () => {
+    expect(
+      aiActionRequestSchema.safeParse({
+        action: "explain_verse",
+        book: "Notabook",
+        chapter: 1,
+        verse: 1,
+      }).success
+    ).toBe(false);
+    expect(
+      aiActionRequestSchema.safeParse({
+        action: "explain_verse",
+        book: "John",
+        chapter: 22, // John has 21 chapters
+        verse: 1,
+      }).success
+    ).toBe(false);
+  });
+
+  it("requires verse for verse actions and rejects bad verse numbers", () => {
+    expect(
+      aiActionRequestSchema.safeParse({
+        action: "cross_references",
+        book: "John",
+        chapter: 3,
+      }).success
+    ).toBe(false);
+    expect(
+      aiActionRequestSchema.safeParse({
+        action: "explain_verse",
+        book: "John",
+        chapter: 3,
+        verse: 0,
+      }).success
+    ).toBe(false);
+    expect(
+      aiActionRequestSchema.safeParse({
+        action: "explain_verse",
+        book: "John",
+        chapter: 3,
+        verse: 1.5,
+      }).success
+    ).toBe(false);
+  });
+
+  it("rejects unknown action names", () => {
+    expect(
+      aiActionRequestSchema.safeParse({
+        action: "delete_everything",
+        book: "John",
+        chapter: 3,
+        verse: 1,
+      }).success
     ).toBe(false);
   });
 });
@@ -177,5 +266,38 @@ describe("streamAiChat", () => {
     expect((err as AiRequestError).status).toBe(429);
     expect((err as AiRequestError).retryAfterSeconds).toBe(42);
     expect((err as AiRequestError).message).toBe("Too many requests.");
+  });
+
+  it("streamAiAction posts only structured context", async () => {
+    const body = 'data: {"type":"token","text":"ok"}\n\n';
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(sseResponse(body)));
+
+    await streamAiAction(
+      { action: "explain_verse", book: "John", chapter: 3, verse: 16 },
+      { onToken: () => {} }
+    );
+
+    const fetchMock = vi.mocked(fetch);
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toEqual({
+      action: "explain_verse",
+      book: "John",
+      chapter: 3,
+      verse: 16,
+    });
+  });
+
+  it("forwards meta events to onMeta", async () => {
+    const body =
+      'data: {"type":"meta","truncatedNotes":true}\n\n' +
+      'data: {"type":"token","text":"hi"}\n\n';
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(sseResponse(body)));
+
+    const meta: unknown[] = [];
+    await streamAiChat([{ role: "user", content: "hi" }], {
+      onToken: () => {},
+      onMeta: (m) => meta.push(m),
+    });
+    expect(meta).toEqual([{ truncatedNotes: true }]);
   });
 });

@@ -4,13 +4,16 @@ import React, { useState, useRef, useEffect } from "react";
 import dynamic from "next/dynamic";
 import { motion, AnimatePresence } from "framer-motion";
 import { Sparkles, X } from "lucide-react";
+import { useAiDrawerStore } from "@/store/aiDrawerStore";
 
 // Chat content (react-markdown, streamed /api/ai) only mounts when the drawer opens —
 // code-split it so it never ships in the initial bundle.
 const AIChat = dynamic(() => import("./AiChat"));
 
 const AIChatDrawer: React.FC = () => {
-  const [isOpen, setIsOpen] = useState(false);
+  const isOpen = useAiDrawerStore((s) => s.isOpen);
+  const toggle = useAiDrawerStore((s) => s.toggle);
+  const close = useAiDrawerStore((s) => s.close);
   const [constraints, setConstraints] = useState({
     top: 0,
     left: 0,
@@ -45,7 +48,7 @@ const AIChatDrawer: React.FC = () => {
       {/* Floating Button with Tooltip */}
       <div className="fixed bottom-8 right-8 z-50 group">
         <button
-          onClick={() => setIsOpen(!isOpen)}
+          onClick={toggle}
           className="flex items-center justify-center w-14 h-14 rounded-full bg-crimson text-white shadow-xl hover:bg-wine transition-all duration-300 transform hover:scale-110"
           aria-label="Open AI Chat"
         >
@@ -80,7 +83,7 @@ const AIChatDrawer: React.FC = () => {
                   Sacred AI Chat
                 </h3>
                 <button
-                  onClick={() => setIsOpen(false)}
+                  onClick={close}
                   className="text-olive hover:text-crimson transition"
                   aria-label="Close"
                 >

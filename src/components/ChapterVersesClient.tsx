@@ -30,6 +30,7 @@ import Spinner from "@/components/Spinner";
 import VerseCard from "@/components/VerseCard";
 import ChapterNav from "@/components/ChapterNav";
 import ReadingProgress from "@/components/ReadingProgress";
+import { useAiDrawerStore } from "@/store/aiDrawerStore";
 import type { ChapterRef } from "@/lib/chapterNav";
 
 // The Slate editor (slate + slate-react) only renders while editing a note —
@@ -77,6 +78,8 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
   nextChapter,
 }) => {
   const { data: session, status } = useSession();
+  const setPageContext = useAiDrawerStore((s) => s.setPageContext);
+  const requestAction = useAiDrawerStore((s) => s.requestAction);
 
   const [favorites, setFavorites] = useState<FavoriteVerse[]>([]);
   const [userNotes, setUserNotes] = useState<Note[]>([]);
@@ -116,6 +119,17 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
     userNotesRef.current = userNotes;
     selectedVerseRef.current = selectedVerse;
   }, [userNotes, selectedVerse]);
+
+  // Publish book/chapter (+ open verse panel's verse) so the AI drawer's
+  // empty state can offer the same context actions. Cleared on unmount.
+  useEffect(() => {
+    setPageContext({
+      book: bookName,
+      chapter: chapterNumber,
+      verse: selectedVerse?.verse_number,
+    });
+    return () => setPageContext(null);
+  }, [bookName, chapterNumber, selectedVerse?.verse_number, setPageContext]);
 
   // Move focus to the chapter heading on (re)mount so keyboard/screen-reader
   // users land somewhere sensible after client-side navigation.
@@ -456,13 +470,30 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
           className="flex-1 overflow-y-auto h-screen"
         >
           <div className="sticky top-0 z-10 bg-parchment/95 p-6 border-b border-olive/20">
-            <h1
-              ref={headingRef}
-              tabIndex={-1}
-              className="text-3xl sm:text-4xl font-extrabold text-olive focus:outline-none"
-            >
-              {bookName} {chapterNumber}
-            </h1>
+            <div className="flex items-start justify-between gap-4">
+              <h1
+                ref={headingRef}
+                tabIndex={-1}
+                className="text-3xl sm:text-4xl font-extrabold text-olive focus:outline-none"
+              >
+                {bookName} {chapterNumber}
+              </h1>
+              {session && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    requestAction({
+                      action: "summarize_notes",
+                      book: bookName,
+                      chapter: chapterNumber,
+                    })
+                  }
+                  className="mt-1 shrink-0 rounded-full border border-olive/30 bg-white/70 px-3 py-1.5 text-xs font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+                >
+                  Summarize my notes
+                </button>
+              )}
+            </div>
             {actionError && (
               <div className="mt-2 flex items-center gap-2 text-sm" role="alert">
                 <span className="text-crimson">{actionError}</span>
@@ -571,6 +602,37 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
 
                 <div className="p-4 border-b border-olive/20 bg-cream">
                   <p className="text-taupe">{selectedVerse.text}</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        requestAction({
+                          action: "explain_verse",
+                          book: bookName,
+                          chapter: chapterNumber,
+                          verse: selectedVerse.verse_number,
+                        })
+                      }
+                      className="rounded-full border border-olive/30 bg-white/70 px-3 py-1 text-xs font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+                    >
+                      Explain {bookName} {chapterNumber}:
+                      {selectedVerse.verse_number}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        requestAction({
+                          action: "cross_references",
+                          book: bookName,
+                          chapter: chapterNumber,
+                          verse: selectedVerse.verse_number,
+                        })
+                      }
+                      className="rounded-full border border-olive/30 bg-white/70 px-3 py-1 text-xs font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+                    >
+                      Cross-references
+                    </button>
+                  </div>
                 </div>
 
                 <div className="p-4 space-y-3">

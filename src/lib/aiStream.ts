@@ -1,11 +1,27 @@
 // Client-side helper for POST /api/ai. The route answers with an SSE stream of
-// JSON events: {"type":"token","text":...} deltas, then {"type":"done"} or
-// {"type":"error","message":...}. No SDK code here — fetch + stream reading
-// only, so it stays small in the client bundle.
+// JSON events: {"type":"token","text":...} deltas, {"type":"meta",...} flags,
+// then {"type":"done"} or {"type":"error","message":...}. No SDK code here —
+// fetch + stream reading only, so it stays small in the client bundle.
 
 export interface AiChatMessage {
   role: "user" | "assistant";
   content: string;
+}
+
+export type AiActionKind =
+  | "explain_verse"
+  | "cross_references"
+  | "summarize_notes";
+
+export interface AiActionRequest {
+  action: AiActionKind;
+  book: string;
+  chapter: number;
+  verse?: number;
+}
+
+export interface AiStreamMeta {
+  truncatedNotes?: boolean;
 }
 
 export class AiRequestError extends Error {
@@ -31,9 +47,16 @@ export function truncateAfterLastUser<T extends { role: string }>(
 }
 
 interface AiStreamEvent {
-  type: "token" | "done" | "error";
+  type: "token" | "done" | "error" | "meta";
   text?: string;
   message?: string;
+  truncatedNotes?: boolean;
+}
+
+export interface StreamOptions {
+  signal?: AbortSignal;
+  onToken: (text: string) => void;
+  onMeta?: (meta: AiStreamMeta) => void;
 }
 
 async function readErrorMessage(response: Response): Promise<string> {
@@ -53,17 +76,14 @@ async function readErrorMessage(response: Response): Promise<string> {
   return "The AI request failed. Please try again.";
 }
 
-export async function streamAiChat(
-  messages: AiChatMessage[],
-  options: {
-    signal?: AbortSignal;
-    onToken: (text: string) => void;
-  }
+async function streamAiRequest(
+  payload: unknown,
+  options: StreamOptions
 ): Promise<void> {
   const response = await fetch("/api/ai", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ messages }),
+    body: JSON.stringify(payload),
     signal: options.signal,
   });
 
@@ -97,6 +117,8 @@ export async function streamAiChat(
 
     if (event.type === "token" && typeof event.text === "string") {
       options.onToken(event.text);
+    } else if (event.type === "meta") {
+      options.onMeta?.({ truncatedNotes: event.truncatedNotes === true });
     } else if (event.type === "error") {
       throw new AiRequestError(
         event.message ?? "The AI response was interrupted. Please try again."
@@ -124,4 +146,21 @@ export async function streamAiChat(
   } finally {
     reader.releaseLock();
   }
+}
+
+// Free-form chat: sends the recent transcript; the server streams the reply.
+export function streamAiChat(
+  messages: AiChatMessage[],
+  options: StreamOptions
+): Promise<void> {
+  return streamAiRequest({ messages }, options);
+}
+
+// Context-aware action: sends only structured context — the server builds
+// the prompt and fetches verse/note data itself.
+export function streamAiAction(
+  request: AiActionRequest,
+  options: StreamOptions
+): Promise<void> {
+  return streamAiRequest(request, options);
 }

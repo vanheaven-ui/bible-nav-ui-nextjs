@@ -1,15 +1,22 @@
 "use client";
 
-import React, { useState, useRef, useEffect, FormEvent } from "react";
+import React, { useState, useRef, useEffect, useCallback, FormEvent } from "react";
 import ReactMarkdown from "react-markdown";
+import Link from "next/link";
+import { useSession } from "next-auth/react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronDown, Sparkles, Square } from "lucide-react";
+import { linkifyBibleReferences } from "@/lib/bibleApi";
 import {
   AiRequestError,
   streamAiChat,
+  streamAiAction,
   truncateAfterLastUser,
+  type AiActionRequest,
   type AiChatMessage,
+  type StreamOptions,
 } from "@/lib/aiStream";
+import { useAiDrawerStore } from "@/store/aiDrawerStore";
 
 interface ChatEntry extends AiChatMessage {
   id: number;
@@ -17,6 +24,20 @@ interface ChatEntry extends AiChatMessage {
 
 const MAX_TRANSCRIPT_MESSAGES = 12;
 const SCROLL_THRESHOLD_PX = 80;
+
+function actionChipLabel(req: AiActionRequest): string {
+  const ref = req.verse
+    ? `${req.book} ${req.chapter}:${req.verse}`
+    : `${req.book} ${req.chapter}`;
+  switch (req.action) {
+    case "explain_verse":
+      return `Explain: ${ref}`;
+    case "cross_references":
+      return `Cross-references: ${ref}`;
+    case "summarize_notes":
+      return `Notes summary: ${ref}`;
+  }
+}
 
 const AiChat: React.FC = () => {
   const [messages, setMessages] = useState<ChatEntry[]>([]);
@@ -27,6 +48,14 @@ const AiChat: React.FC = () => {
     retryAfterSeconds?: number;
   } | null>(null);
   const [isOpen, setIsOpen] = useState(true);
+  const [chip, setChip] = useState<string | null>(null);
+  const [truncatedNotes, setTruncatedNotes] = useState(false);
+
+  const actionRequest = useAiDrawerStore((s) => s.actionRequest);
+  const clearActionRequest = useAiDrawerStore((s) => s.clearActionRequest);
+  const pageContext = useAiDrawerStore((s) => s.pageContext);
+  const requestAction = useAiDrawerStore((s) => s.requestAction);
+  const { status: sessionStatus } = useSession();
 
   const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -55,52 +84,76 @@ const AiChat: React.FC = () => {
       el.scrollHeight - el.scrollTop - el.clientHeight < SCROLL_THRESHOLD_PX;
   };
 
-  const streamFor = async (history: AiChatMessage[]) => {
-    const assistantId = nextIdRef.current++;
-    setMessages((prev) => [
-      ...prev,
-      { id: assistantId, role: "assistant", content: "" },
-    ]);
-    setError(null);
-    setStatus("sending");
+  // Runs one streamed request: appends an empty assistant bubble, streams
+  // tokens/meta into it, and handles abort/error states uniformly.
+  const streamRequest = useCallback(
+    async (send: (options: StreamOptions) => Promise<void>) => {
+      const assistantId = nextIdRef.current++;
+      setMessages((prev) => [
+        ...prev,
+        { id: assistantId, role: "assistant", content: "" },
+      ]);
+      setError(null);
+      setStatus("sending");
 
-    const controller = new AbortController();
-    abortRef.current = controller;
+      const controller = new AbortController();
+      abortRef.current = controller;
 
-    try {
-      await streamAiChat(history.slice(-MAX_TRANSCRIPT_MESSAGES), {
-        signal: controller.signal,
-        onToken: (text) => {
-          setStatus("streaming");
-          setMessages((prev) =>
-            prev.map((m) =>
-              m.id === assistantId ? { ...m, content: m.content + text } : m
-            )
-          );
-        },
-      });
-      setStatus("idle");
-    } catch (err) {
-      // Drop the assistant bubble if nothing was streamed for it.
-      setMessages((prev) =>
-        prev.filter((m) => m.id !== assistantId || m.content.length > 0)
-      );
-      if (controller.signal.aborted || (err instanceof DOMException && err.name === "AbortError")) {
-        setStatus("idle");
-      } else if (err instanceof AiRequestError) {
-        setError({
-          message: err.message,
-          retryAfterSeconds: err.retryAfterSeconds,
+      try {
+        await send({
+          signal: controller.signal,
+          onToken: (text) => {
+            setStatus("streaming");
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantId ? { ...m, content: m.content + text } : m
+              )
+            );
+          },
+          onMeta: (meta) => {
+            if (meta.truncatedNotes) setTruncatedNotes(true);
+          },
         });
         setStatus("idle");
-      } else {
-        setError({ message: "Could not retrieve an answer. Please try again." });
-        setStatus("idle");
+      } catch (err) {
+        // Drop the assistant bubble if nothing was streamed for it.
+        setMessages((prev) =>
+          prev.filter((m) => m.id !== assistantId || m.content.length > 0)
+        );
+        if (
+          controller.signal.aborted ||
+          (err instanceof DOMException && err.name === "AbortError")
+        ) {
+          setStatus("idle");
+        } else if (err instanceof AiRequestError) {
+          setError({
+            message: err.message,
+            retryAfterSeconds: err.retryAfterSeconds,
+          });
+          setStatus("idle");
+        } else {
+          setError({
+            message: "Could not retrieve an answer. Please try again.",
+          });
+          setStatus("idle");
+        }
+      } finally {
+        abortRef.current = null;
       }
-    } finally {
-      abortRef.current = null;
-    }
-  };
+    },
+    []
+  );
+
+  // Context-aware action requested from a verse panel / chapter header /
+  // drawer empty state: opens the chip and streams the server-built answer.
+  // If a stream is already running the request waits until it finishes.
+  useEffect(() => {
+    if (!actionRequest || busy) return;
+    clearActionRequest();
+    setChip(actionChipLabel(actionRequest));
+    setTruncatedNotes(false);
+    void streamRequest((options) => streamAiAction(actionRequest, options));
+  }, [actionRequest, busy, clearActionRequest, streamRequest]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -108,13 +161,19 @@ const AiChat: React.FC = () => {
     if (!text || busy) return;
 
     setInput("");
-    const userEntry: ChatEntry = { id: nextIdRef.current++, role: "user", content: text };
+    const userEntry: ChatEntry = {
+      id: nextIdRef.current++,
+      role: "user",
+      content: text,
+    };
     const history: AiChatMessage[] = [
       ...messages.map(({ role, content }) => ({ role, content })),
       { role: "user", content: text },
     ];
     setMessages((prev) => [...prev, userEntry]);
-    await streamFor(history);
+    await streamRequest((options) =>
+      streamAiChat(history.slice(-MAX_TRANSCRIPT_MESSAGES), options)
+    );
   };
 
   const stop = () => {
@@ -129,7 +188,9 @@ const AiChat: React.FC = () => {
     if (kept.length === 0) return;
     setMessages(kept);
     const history = kept.map(({ role, content }) => ({ role, content }));
-    void streamFor(history);
+    void streamRequest((options) =>
+      streamAiChat(history.slice(-MAX_TRANSCRIPT_MESSAGES), options)
+    );
   };
 
   const statusText =
@@ -208,6 +269,22 @@ const AiChat: React.FC = () => {
               transition={{ duration: 0.3, ease: "easeInOut" }}
               className="overflow-hidden"
             >
+              {/* Active context chip + truncation notice */}
+              {(chip || truncatedNotes) && (
+                <div className="flex flex-wrap items-center gap-2 px-6 pt-4">
+                  {chip && (
+                    <span className="inline-flex items-center rounded-full border border-gold/50 bg-gold/10 px-3 py-1 text-xs font-semibold text-olive">
+                      {chip}
+                    </span>
+                  )}
+                  {truncatedNotes && (
+                    <span className="text-xs text-taupe">
+                      Showing your 30 most recent notes.
+                    </span>
+                  )}
+                </div>
+              )}
+
               {/* Transcript */}
               <div
                 ref={scrollRef}
@@ -215,10 +292,65 @@ const AiChat: React.FC = () => {
                 className="p-6 min-h-[200px] max-h-[400px] overflow-y-auto font-serif text-lg leading-relaxed text-ink break-words"
               >
                 {messages.length === 0 ? (
-                  <p className="text-taupe font-sans break-words">
-                    Ask a question about the{" "}
-                    <span className="font-semibold text-crimson">Bible</span>…
-                  </p>
+                  <div className="break-words">
+                    <p className="text-taupe font-sans">
+                      Ask a question about the{" "}
+                      <span className="font-semibold text-crimson">Bible</span>…
+                    </p>
+                    {pageContext && (
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        {pageContext.verse != null && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                requestAction({
+                                  action: "explain_verse",
+                                  book: pageContext.book,
+                                  chapter: pageContext.chapter,
+                                  verse: pageContext.verse,
+                                })
+                              }
+                              className="rounded-full border border-olive/30 bg-white/70 px-3 py-1 text-xs font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+                            >
+                              Explain {pageContext.book}{" "}
+                              {pageContext.chapter}:{pageContext.verse}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                requestAction({
+                                  action: "cross_references",
+                                  book: pageContext.book,
+                                  chapter: pageContext.chapter,
+                                  verse: pageContext.verse,
+                                })
+                              }
+                              className="rounded-full border border-olive/30 bg-white/70 px-3 py-1 text-xs font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+                            >
+                              Cross-references
+                            </button>
+                          </>
+                        )}
+                        {sessionStatus === "authenticated" && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              requestAction({
+                                action: "summarize_notes",
+                                book: pageContext.book,
+                                chapter: pageContext.chapter,
+                              })
+                            }
+                            className="rounded-full border border-olive/30 bg-white/70 px-3 py-1 text-xs font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+                          >
+                            Summarize my notes on {pageContext.book}{" "}
+                            {pageContext.chapter}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 ) : (
                   <div className="flex flex-col gap-4">
                     {messages.map((m) => (
@@ -234,7 +366,7 @@ const AiChat: React.FC = () => {
                           <p className="whitespace-pre-wrap">{m.content}</p>
                         ) : m.content ? (
                           <div className="italic">
-                            <ReactMarkdown>{m.content}</ReactMarkdown>
+                            <AiMarkdown text={m.content} />
                           </div>
                         ) : (
                           <p className="text-taupe font-sans animate-pulse">
@@ -324,5 +456,35 @@ const AiChat: React.FC = () => {
     </div>
   );
 };
+
+// Assistant replies render as markdown; Bible references like "John 3:16"
+// become links to the chapter deep-link when they parse cleanly.
+function AiMarkdown({ text }: { text: string }) {
+  return (
+    <ReactMarkdown
+      components={{
+        p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
+        a: ({ href, children }) =>
+          href?.startsWith("/") ? (
+            <Link
+              href={href}
+              className="text-crimson underline underline-offset-2 hover:text-wine"
+            >
+              {children}
+            </Link>
+          ) : (
+            <a
+              href={href}
+              className="text-crimson underline underline-offset-2 hover:text-wine"
+            >
+              {children}
+            </a>
+          ),
+      }}
+    >
+      {linkifyBibleReferences(text)}
+    </ReactMarkdown>
+  );
+}
 
 export default AiChat;
