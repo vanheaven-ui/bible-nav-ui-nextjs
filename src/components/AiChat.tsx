@@ -1,34 +1,145 @@
 "use client";
 
-import React, { useState, FormEvent } from "react";
+import React, { useState, useRef, useEffect, FormEvent } from "react";
 import ReactMarkdown from "react-markdown";
 import { motion, AnimatePresence } from "framer-motion";
-import { ChevronDown, Sparkles } from "lucide-react";
-import { askAI } from "@/lib/backendApi";
+import { ChevronDown, Sparkles, Square } from "lucide-react";
+import {
+  AiRequestError,
+  streamAiChat,
+  truncateAfterLastUser,
+  type AiChatMessage,
+} from "@/lib/aiStream";
 
-const AIChat: React.FC = () => {
-  const [question, setQuestion] = useState("");
-  const [answer, setAnswer] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [isOpen, setIsOpen] = useState(false);
+interface ChatEntry extends AiChatMessage {
+  id: number;
+}
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!question.trim()) return;
+const MAX_TRANSCRIPT_MESSAGES = 12;
+const SCROLL_THRESHOLD_PX = 80;
 
-    setLoading(true);
-    setAnswer("Thinking...");
+const AiChat: React.FC = () => {
+  const [messages, setMessages] = useState<ChatEntry[]>([]);
+  const [input, setInput] = useState("");
+  const [status, setStatus] = useState<"idle" | "sending" | "streaming">("idle");
+  const [error, setError] = useState<{
+    message: string;
+    retryAfterSeconds?: number;
+  } | null>(null);
+  const [isOpen, setIsOpen] = useState(true);
+
+  const abortRef = useRef<AbortController | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const stickToBottomRef = useRef(true);
+  const nextIdRef = useRef(1);
+  const busy = status !== "idle";
+
+  // Abort any in-flight stream when the drawer unmounts/closes.
+  useEffect(() => {
+    return () => abortRef.current?.abort();
+  }, []);
+
+  // Auto-scroll only while the user is already near the bottom, so streaming
+  // tokens never fight a manual scroll position.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el && stickToBottomRef.current) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [messages, status]);
+
+  const handleScroll = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    stickToBottomRef.current =
+      el.scrollHeight - el.scrollTop - el.clientHeight < SCROLL_THRESHOLD_PX;
+  };
+
+  const streamFor = async (history: AiChatMessage[]) => {
+    const assistantId = nextIdRef.current++;
+    setMessages((prev) => [
+      ...prev,
+      { id: assistantId, role: "assistant", content: "" },
+    ]);
+    setError(null);
+    setStatus("sending");
+
+    const controller = new AbortController();
+    abortRef.current = controller;
 
     try {
-      const data = await askAI(question);
-      setAnswer(data.answer);
-    } catch (error) {
-      setAnswer("⚠️ Error: Could not retrieve an answer. Please try again.");
-      console.error(error);
+      await streamAiChat(history.slice(-MAX_TRANSCRIPT_MESSAGES), {
+        signal: controller.signal,
+        onToken: (text) => {
+          setStatus("streaming");
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantId ? { ...m, content: m.content + text } : m
+            )
+          );
+        },
+      });
+      setStatus("idle");
+    } catch (err) {
+      // Drop the assistant bubble if nothing was streamed for it.
+      setMessages((prev) =>
+        prev.filter((m) => m.id !== assistantId || m.content.length > 0)
+      );
+      if (controller.signal.aborted || (err instanceof DOMException && err.name === "AbortError")) {
+        setStatus("idle");
+      } else if (err instanceof AiRequestError) {
+        setError({
+          message: err.message,
+          retryAfterSeconds: err.retryAfterSeconds,
+        });
+        setStatus("idle");
+      } else {
+        setError({ message: "Could not retrieve an answer. Please try again." });
+        setStatus("idle");
+      }
     } finally {
-      setLoading(false);
+      abortRef.current = null;
     }
   };
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const text = input.trim();
+    if (!text || busy) return;
+
+    setInput("");
+    const userEntry: ChatEntry = { id: nextIdRef.current++, role: "user", content: text };
+    const history: AiChatMessage[] = [
+      ...messages.map(({ role, content }) => ({ role, content })),
+      { role: "user", content: text },
+    ];
+    setMessages((prev) => [...prev, userEntry]);
+    await streamFor(history);
+  };
+
+  const stop = () => {
+    abortRef.current?.abort();
+  };
+
+  const retry = () => {
+    if (busy) return;
+    // Re-answer the last user message. Drop any truncated assistant reply so
+    // it is neither resent as context nor left beside the new answer.
+    const kept = truncateAfterLastUser(messages);
+    if (kept.length === 0) return;
+    setMessages(kept);
+    const history = kept.map(({ role, content }) => ({ role, content }));
+    void streamFor(history);
+  };
+
+  const statusText =
+    status === "sending"
+      ? "Sending your question."
+      : status === "streaming"
+        ? "Receiving the answer."
+        : error
+          ? `Error: ${error.message}`
+          : "";
 
   return (
     <div className="relative px-4 sm:px-6 lg:px-8 text-ink overflow-x-hidden">
@@ -48,14 +159,19 @@ const AIChat: React.FC = () => {
       {/* Container */}
       <div className="relative z-10 w-full max-w-3xl mx-auto bg-gradient-to-br from-linen to-parchment/80 backdrop-blur-xl rounded-3xl shadow-2xl border border-olive/20 overflow-hidden overflow-x-hidden">
         {/* Header */}
+        <h2 id="ai-chat-title" className="sr-only">
+          Sacred AI Chat
+        </h2>
         <button
           onClick={() => setIsOpen(!isOpen)}
+          aria-labelledby="ai-chat-title"
+          aria-expanded={isOpen}
           className="w-full flex items-center justify-between px-6 py-4 border-b border-olive/20 bg-olive/10 hover:bg-olive/20 transition"
         >
-          <h2 className="text-xl sm:text-2xl font-bold text-olive flex items-center gap-2">
+          <span className="text-xl sm:text-2xl font-bold text-olive flex items-center gap-2">
             <Sparkles className="text-gold" size={22} />
             Sacred AI Chat
-          </h2>
+          </span>
 
           {/* Animated Caret with Hover, Click, and Pulsing Glow */}
           <motion.div
@@ -92,40 +208,114 @@ const AIChat: React.FC = () => {
               transition={{ duration: 0.3, ease: "easeInOut" }}
               className="overflow-hidden"
             >
-              {/* Answer Display */}
-              <div className="p-6 min-h-[200px] max-h-[400px] overflow-y-auto font-serif italic text-lg leading-relaxed text-ink break-words">
-                {answer ? (
-                  <span className="break-words">
-                    <ReactMarkdown>{answer}</ReactMarkdown>
-                  </span>
-                ) : (
+              {/* Transcript */}
+              <div
+                ref={scrollRef}
+                onScroll={handleScroll}
+                className="p-6 min-h-[200px] max-h-[400px] overflow-y-auto font-serif text-lg leading-relaxed text-ink break-words"
+              >
+                {messages.length === 0 ? (
                   <p className="text-taupe font-sans break-words">
                     Ask a question about the{" "}
                     <span className="font-semibold text-crimson">Bible</span>…
                   </p>
+                ) : (
+                  <div className="flex flex-col gap-4">
+                    {messages.map((m) => (
+                      <div
+                        key={m.id}
+                        className={
+                          m.role === "user"
+                            ? "self-end max-w-[85%] rounded-2xl bg-olive/10 px-4 py-2 font-sans text-base"
+                            : "self-start max-w-full"
+                        }
+                      >
+                        {m.role === "user" ? (
+                          <p className="whitespace-pre-wrap">{m.content}</p>
+                        ) : m.content ? (
+                          <div className="italic">
+                            <ReactMarkdown>{m.content}</ReactMarkdown>
+                          </div>
+                        ) : (
+                          <p className="text-taupe font-sans animate-pulse">
+                            Thinking…
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
                 )}
               </div>
 
+              {/* Polite live region: announces state transitions only, never per-token */}
+              <p aria-live="polite" className="sr-only">
+                {statusText}
+              </p>
+
+              {/* Error banner */}
+              {error && (
+                <div
+                  role="alert"
+                  className="mx-6 mb-3 flex items-center justify-between gap-3 rounded-xl border border-crimson/30 bg-crimson/10 px-4 py-3 text-sm text-crimson"
+                >
+                  <span>
+                    {error.message}
+                    {error.retryAfterSeconds
+                      ? ` Try again in about ${error.retryAfterSeconds}s.`
+                      : ""}
+                  </span>
+                  <span className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setError(null)}
+                      className="rounded-full px-3 py-1 font-semibold hover:bg-crimson/10"
+                    >
+                      Dismiss
+                    </button>
+                    <button
+                      type="button"
+                      onClick={retry}
+                      className="rounded-full bg-crimson px-3 py-1 font-semibold text-white hover:bg-wine"
+                    >
+                      Retry
+                    </button>
+                  </span>
+                </div>
+              )}
+
               {/* Question Input */}
               <form
-                onSubmit={handleSubmit}
+                onSubmit={submit}
                 className="flex items-center gap-3 border-t border-olive/20 px-6 py-4 bg-linen/70"
               >
                 <input
                   type="text"
-                  value={question}
-                  onChange={(e) => setQuestion(e.target.value)}
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
                   placeholder="e.g., What does the book of Romans talk about?"
                   className="flex-grow p-3 rounded-full border border-olive/30 bg-white/70 shadow-inner focus:ring-2 focus:ring-gold text-sm sm:text-base min-w-0 break-words"
-                  disabled={loading}
+                  disabled={busy}
+                  aria-label="Ask a question about the Bible"
                 />
-                <button
-                  type="submit"
-                  className="px-6 py-2 rounded-full font-semibold text-white bg-crimson hover:bg-wine shadow-lg transition disabled:bg-crimson/50"
-                  disabled={loading}
-                >
-                  {loading ? "🕯️ Thinking..." : "Ask"}
-                </button>
+                {busy ? (
+                  <button
+                    type="button"
+                    onClick={stop}
+                    className="flex items-center gap-2 px-6 py-2 rounded-full font-semibold text-white bg-olive hover:bg-wine shadow-lg transition"
+                    aria-label="Stop generating"
+                  >
+                    <Square size={14} />
+                    Stop
+                  </button>
+                ) : (
+                  <button
+                    type="submit"
+                    className="px-6 py-2 rounded-full font-semibold text-white bg-crimson hover:bg-wine shadow-lg transition disabled:bg-crimson/50"
+                    disabled={!input.trim()}
+                  >
+                    Ask
+                  </button>
+                )}
               </form>
             </motion.div>
           )}
@@ -135,4 +325,4 @@ const AIChat: React.FC = () => {
   );
 };
 
-export default AIChat;
+export default AiChat;

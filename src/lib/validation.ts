@@ -93,9 +93,20 @@ export const signupSchema = z.object({
   password: z.string().min(8).max(200),
 });
 
-export const aiPromptSchema = z.object({
-  prompt: z.string().min(1).max(2000),
+const aiChatMessageSchema = z.object({
+  role: z.enum(["user", "assistant"]),
+  content: z.string().min(1).max(4000),
 });
+
+// Client sends its recent transcript; the last message must be the user's
+// question so the model always has a fresh prompt to answer.
+export const aiChatRequestSchema = z
+  .object({
+    messages: z.array(aiChatMessageSchema).min(1).max(24),
+  })
+  .refine((body) => body.messages[body.messages.length - 1]?.role === "user", {
+    message: "The last message must be from the user",
+  });
 
 // ---------- Helpers ----------
 

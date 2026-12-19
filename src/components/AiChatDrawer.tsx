@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { motion, AnimatePresence } from "framer-motion";
 import { Sparkles, X } from "lucide-react";
 
-// Chat content (react-markdown, askAI) only mounts when the drawer opens —
+// Chat content (react-markdown, streamed /api/ai) only mounts when the drawer opens —
 // code-split it so it never ships in the initial bundle.
 const AIChat = dynamic(() => import("./AiChat"));
 

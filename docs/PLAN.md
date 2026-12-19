@@ -113,6 +113,8 @@ Goal: pages render on the server, are indexable, and load fast. Biggest portfoli
 
 ### 4.1 `phase-4/ai-sdk-migration`
 - Migrate `/api/ai` to `@google/genai` (or Vercel AI SDK + Gemini provider — decide and record why), streaming responses, conversation context.
+- **Decision**: `@google/genai` (official Google GenAI SDK, GA successor to the deprecated `@google/generative-ai`). One package covers the whole migration; the SDK is server-only so it adds nothing to the client bundle. Vercel AI SDK rejected — an extra abstraction layer for a single-model chat endpoint.
+- **Result**: `/api/ai` streams SSE token events via `ai.models.generateContentStream` (model `gemini-3.8-flash`, env `GEMINI_API_KEY` — unchanged). Client sends last-N transcript (`{role, content}`, zod-validated: ≤24 msgs, ≤4000 chars/msg, user/assistant roles, last must be user); `src/lib/gemini.ts` trims to 12 turns, drops leading assistant turns, maps to Gemini `user`/`model` contents, and applies a system instruction (cite book/chapter/verse, admit uncertainty, never invent verses). Rate limit, auth, and `{error}` JSON contract preserved; pre-stream failures return JSON, mid-stream failures emit an SSE error event rendered inline. `AiChat` now keeps a transcript, reads the stream incrementally, has Stop (AbortController, aborts on unmount/close), polite aria-live state announcements, 429 wait hints, and Retry. Tests cover the schema, history mapping, Gemini stream (mocked SDK), and the client stream reader.
 - **Done when**: chat streams tokens; API key never reaches client; rate limit still enforced.
 
 ### 4.2 `phase-4/ai-study-features`
