@@ -2,11 +2,13 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { clientIp, rateLimit } from "@/lib/rateLimit";
 import {
+  aiActionRequestSchema,
   aiChatRequestSchema,
   badRequest,
   parseJsonBody,
   tooManyRequests,
 } from "@/lib/validation";
+import { buildAiActionContext } from "@/lib/aiContext";
 import { streamGeminiText, type AiChatMessage } from "@/lib/gemini";
 
 const SSE_HEADERS = {
@@ -18,6 +20,111 @@ const SSE_HEADERS = {
 
 function sseEncode(event: Record<string, unknown>): Uint8Array {
   return new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`);
+}
+
+// Streams SSE events to the client. `body` emits token/meta events; a "done"
+// event is appended automatically. Mid-stream failures become an error event
+// (headers are already sent, so JSON is impossible); onCancel lets callers
+// stop upstream work when the client disconnects.
+function sseResponse(
+  body: (send: (event: Record<string, unknown>) => void) => Promise<void>,
+  onCancel?: () => void
+): Response {
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = (event: Record<string, unknown>) => {
+        try {
+          controller.enqueue(sseEncode(event));
+        } catch {
+          // Controller already closed/cancelled.
+        }
+      };
+      try {
+        await body(send);
+        send({ type: "done" });
+      } catch {
+        send({
+          type: "error",
+          message: "The AI response was interrupted. Please try again.",
+        });
+      } finally {
+        try {
+          controller.close();
+        } catch {
+          // Already closed.
+        }
+      }
+    },
+    cancel() {
+      onCancel?.();
+    },
+  });
+  return new Response(stream, { headers: SSE_HEADERS });
+}
+
+// Primes the Gemini generator so pre-stream failures still return JSON, then
+// streams the first token plus the rest as SSE events.
+async function geminiSseResponse(
+  messages: AiChatMessage[],
+  apiKey: string,
+  meta?: Record<string, unknown>
+): Promise<Response> {
+  const generator = streamGeminiText(messages, apiKey);
+  let first: IteratorResult<string>;
+  try {
+    first = await generator.next();
+  } catch {
+    return NextResponse.json(
+      { error: "Failed to generate a response." },
+      { status: 500 }
+    );
+  }
+  if (first.done) {
+    return NextResponse.json(
+      { error: "The AI returned an empty response. Please try again." },
+      { status: 500 }
+    );
+  }
+
+  return sseResponse(async (send) => {
+    if (meta) send({ type: "meta", ...meta });
+    send({ type: "token", text: first.value });
+    for await (const text of generator) {
+      send({ type: "token", text });
+    }
+  }, () => void generator.return(undefined));
+}
+
+async function handleActionRequest(
+  body: unknown,
+  userId: string,
+  apiKey: string
+): Promise<Response> {
+  const parsed = aiActionRequestSchema.safeParse(body);
+  if (!parsed.success) {
+    return badRequest(
+      parsed.error.issues[0]?.message ?? "Invalid AI action request."
+    );
+  }
+
+  const context = await buildAiActionContext(parsed.data, userId);
+  if (context.type === "error") {
+    return NextResponse.json(
+      { error: context.message },
+      { status: context.status }
+    );
+  }
+  if (context.type === "canned") {
+    // No model call needed (e.g. user has no notes on this chapter).
+    return sseResponse(async (send) => {
+      send({ type: "token", text: context.text });
+    });
+  }
+  return geminiSseResponse(
+    [{ role: "user", content: context.userMessage }],
+    apiKey,
+    context.truncatedNotes ? { truncatedNotes: true } : undefined
+  );
 }
 
 export async function POST(req: Request) {
@@ -40,6 +147,11 @@ export async function POST(req: Request) {
   }
 
   const body = await parseJsonBody(req);
+
+  if (body !== null && typeof body === "object" && "action" in body) {
+    return handleActionRequest(body, session.user.id, geminiAPIKey);
+  }
+
   const parsed = aiChatRequestSchema.safeParse(body);
   if (!parsed.success) {
     return badRequest(
@@ -48,61 +160,5 @@ export async function POST(req: Request) {
         : (parsed.error.issues[0]?.message ?? "Invalid chat messages.")
     );
   }
-  const messages: AiChatMessage[] = parsed.data.messages;
-
-  // Prime the generator before committing to a streamed response so failures
-  // that happen before the first token still return a JSON error.
-  const generator = streamGeminiText(messages, geminiAPIKey);
-  let first: IteratorResult<string>;
-  try {
-    first = await generator.next();
-  } catch {
-    return NextResponse.json(
-      { error: "Failed to generate a response." },
-      { status: 500 }
-    );
-  }
-  if (first.done) {
-    return NextResponse.json(
-      { error: "The AI returned an empty response. Please try again." },
-      { status: 500 }
-    );
-  }
-
-  const stream = new ReadableStream<Uint8Array>({
-    async start(controller) {
-      try {
-        controller.enqueue(sseEncode({ type: "token", text: first.value }));
-        for await (const text of generator) {
-          controller.enqueue(sseEncode({ type: "token", text }));
-        }
-        controller.enqueue(sseEncode({ type: "done" }));
-      } catch {
-        // Mid-stream failure: end cleanly with an error event the client
-        // renders inline (headers are already sent, so JSON is impossible).
-        try {
-          controller.enqueue(
-            sseEncode({
-              type: "error",
-              message: "The AI response was interrupted. Please try again.",
-            })
-          );
-        } catch {
-          // Controller already closed/cancelled.
-        }
-      } finally {
-        try {
-          controller.close();
-        } catch {
-          // Already closed.
-        }
-      }
-    },
-    cancel() {
-      // Client disconnected or aborted — stop pulling from Gemini.
-      void generator.return(undefined);
-    },
-  });
-
-  return new Response(stream, { headers: SSE_HEADERS });
+  return geminiSseResponse(parsed.data.messages, geminiAPIKey);
 }

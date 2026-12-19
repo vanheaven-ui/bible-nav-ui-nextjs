@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BOOK_CHAPTERS } from "./bibleApi";
 
 // ---------- Shared primitives ----------
 
@@ -106,6 +107,43 @@ export const aiChatRequestSchema = z
   })
   .refine((body) => body.messages[body.messages.length - 1]?.role === "user", {
     message: "The last message must be from the user",
+  });
+
+// ---------- Context-aware AI actions ----------
+// The client sends only structured context; the server builds the actual
+// prompt (and fetches verse/note data itself — client text is never trusted).
+
+const aiBookName = z.string().min(1).max(50);
+const aiChapterNumber = z.number().int().positive().max(200);
+const aiVerseNumber = z.number().int().positive().max(200);
+
+const isKnownChapter = (v: { book: string; chapter: number }) => {
+  const max = BOOK_CHAPTERS[v.book];
+  return max !== undefined && v.chapter >= 1 && v.chapter <= max;
+};
+
+export const aiActionRequestSchema = z
+  .discriminatedUnion("action", [
+    z.object({
+      action: z.literal("explain_verse"),
+      book: aiBookName,
+      chapter: aiChapterNumber,
+      verse: aiVerseNumber,
+    }),
+    z.object({
+      action: z.literal("cross_references"),
+      book: aiBookName,
+      chapter: aiChapterNumber,
+      verse: aiVerseNumber,
+    }),
+    z.object({
+      action: z.literal("summarize_notes"),
+      book: aiBookName,
+      chapter: aiChapterNumber,
+    }),
+  ])
+  .refine(isKnownChapter, {
+    message: "Unknown book or chapter out of range",
   });
 
 // ---------- Helpers ----------

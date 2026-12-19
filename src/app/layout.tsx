@@ -70,9 +70,9 @@ export default function RootLayout({
             <div className="flex-1 flex flex-col pt-24 bg-white bg-opacity-20 backdrop-blur-sm">
               {children}
             </div>
+            <AIChatDrawer />
           </ClientAuthWrapper>
           <Footer />
-          <AIChatDrawer /> 
         </div>
       </body>
     </html>
