@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   buildChapterVerseHref,
+  fetchBibleBooks,
+  fetchBibleChapter,
+  fetchBibleVerse,
   fetchVerseOfTheDayServer,
   isBibleReference,
   isOldTestamentBook,
@@ -234,6 +237,31 @@ describe("searchBibleVerses", () => {
     ]);
   });
 
+  it("maps verses under a different translation key than requested", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        jsonResponse(200, {
+          results: [
+            {
+              book_name: "John",
+              verses: {
+                web: { "3": { "16": { text: "For God so loved" } } },
+              },
+            },
+          ],
+        })
+      )
+    );
+
+    // Default version is kjv; the payload only has "web" — mapper falls back
+    // to the first available translation.
+    const results = await searchBibleVerses("love");
+    expect(results).toEqual([
+      { book: "John", chapter: 3, verse: 16, text: "For God so loved" },
+    ]);
+  });
+
   it("returns [] for a genuine empty result (400 + 'no results' error)", async () => {
     vi.stubGlobal(
       "fetch",
@@ -264,6 +292,226 @@ describe("searchBibleVerses", () => {
     await expect(searchBibleVerses("love")).rejects.toThrow(
       "Search request failed"
     );
+  });
+
+  // Phase 0 regression: reference queries must hit the bible-api.com
+  // reference endpoint — including multi-word book names — not keyword search.
+  it.each(["John 3:16", "1 Corinthians 13:4", "Song of Solomon 2:1"])(
+    "routes reference query %s to the reference endpoint",
+    async (query) => {
+      const fetchMock = vi.fn().mockResolvedValue(
+        jsonResponse(200, {
+          verses: [
+            {
+              book_name: "John",
+              chapter: 3,
+              verse: 16,
+              text: "For God so loved",
+            },
+          ],
+        })
+      );
+      vi.stubGlobal("fetch", fetchMock);
+
+      const results = await searchBibleVerses(query);
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const calledUrl = fetchMock.mock.calls[0][0] as string;
+      expect(calledUrl).toContain("bible-api.com/");
+      expect(calledUrl).not.toContain("biblesupersearch.com");
+      expect(results).toEqual([
+        { book: "John", chapter: 3, verse: 16, text: "For God so loved" },
+      ]);
+    }
+  );
+
+  it("throws on a non-2xx reference lookup", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(jsonResponse(500, {}))
+    );
+    await expect(searchBibleVerses("John 3:16")).rejects.toThrow("HTTP 500");
+  });
+
+  it("falls back to bible-api.com when SuperSearch maps nothing", async () => {
+    const fetchMock = vi
+      .fn()
+      // SuperSearch: 200 but no mappable verses.
+      .mockResolvedValueOnce(jsonResponse(200, { results: [] }))
+      // bible-api.com fallback.
+      .mockResolvedValueOnce(
+        jsonResponse(200, {
+          verses: [
+            { book_name: "John", chapter: 1, verse: 1, text: "In the beginning" },
+          ],
+        })
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const results = await searchBibleVerses("beginning");
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1][0] as string).toContain("bible-api.com/");
+    expect(results).toEqual([
+      { book: "John", chapter: 1, verse: 1, text: "In the beginning" },
+    ]);
+  });
+
+  it("returns [] when both keyword endpoints come back empty", async () => {
+    // 200 with no mappable verses on both SuperSearch and the fallback.
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, {}));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(searchBibleVerses("zzz")).resolves.toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("fetchBibleVerse", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("maps the first verse of the response", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        status: 200,
+        json: async () => ({
+          translation_name: "World English Bible",
+          verses: [
+            {
+              book_name: "John",
+              chapter: 3,
+              verse: 16,
+              text: "For God so loved",
+            },
+          ],
+        }),
+      })
+    );
+
+    await expect(fetchBibleVerse("John 3:16")).resolves.toEqual({
+      text: "For God so loved",
+      reference: "John 3:16",
+      translation_name: "World English Bible",
+    });
+  });
+
+  it("returns null on empty results and non-2xx responses", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ status: 200, json: async () => ({ verses: [] }) })
+    );
+    await expect(fetchBibleVerse("John 3:16")).resolves.toBeNull();
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ status: 500, json: async () => ({}) })
+    );
+    await expect(fetchBibleVerse("John 3:16")).resolves.toBeNull();
+  });
+});
+
+describe("fetchBibleBooks", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("maps the SuperSearch books payload", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        status: 200,
+        json: async () => ({
+          results: [
+            {
+              id: "GEN",
+              name: "Genesis",
+              shortname: "Gen",
+              chapters: 50,
+              chapter_verses: { "1": 31 },
+            },
+          ],
+        }),
+      })
+    );
+
+    await expect(fetchBibleBooks()).resolves.toEqual([
+      {
+        id: "GEN",
+        name: "Genesis",
+        shortname: "Gen",
+        chapters: 50,
+        chapter_verses: { "1": 31 },
+      },
+    ]);
+  });
+
+  it("returns [] on failure", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("down")));
+    await expect(fetchBibleBooks()).resolves.toEqual([]);
+  });
+});
+
+describe("fetchBibleChapter", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("maps verses from the primary bible-api.com response", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      status: 200,
+      json: async () => ({
+        verses: [
+          { book_name: "John", chapter: 3, verse: 16, text: "For God so loved" },
+          { book_name: "John", chapter: 3, verse: 17, text: "next" },
+        ],
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(fetchBibleChapter("John", 3)).resolves.toEqual({
+      chapter: 3,
+      verses: [
+        { verse: 16, text: "For God so loved" },
+        { verse: 17, text: "next" },
+      ],
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("falls back to SuperSearch when the primary returns no verses", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ status: 200, json: async () => ({ verses: [] }) })
+      .mockResolvedValueOnce({
+        status: 200,
+        json: async () => ({
+          results: {
+            verses: [
+              { verse_id: "v1", verse: 1, text: "backup text", chapter_id: "c1" },
+            ],
+          },
+        }),
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(fetchBibleChapter("John", 3)).resolves.toEqual({
+      chapter: 3,
+      verses: [{ verse: 1, text: "backup text" }],
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    // Fallback uses the static short name for the book.
+    expect(fetchMock.mock.calls[1][0] as string).toContain("book_name=Joh");
+  });
+
+  it("returns an empty chapter when both APIs fail", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("down")));
+    await expect(fetchBibleChapter("John", 3)).resolves.toEqual({
+      chapter: 3,
+      verses: [],
+    });
   });
 });
 
