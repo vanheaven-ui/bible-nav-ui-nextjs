@@ -73,7 +73,7 @@ const AIChatDrawer: React.FC = () => {
             dragConstraints={constraints}
             dragElastic={0.2}
             dragMomentum={true}
-            className="fixed top-[var(--navbar-height,64px)] right-8 z-40 w-full max-w-md md:max-w-lg lg:max-w-xl cursor-grab"
+            className="fixed top-[var(--navbar-height,64px)] left-4 right-4 z-40 w-auto sm:left-auto sm:right-8 sm:w-full max-w-md md:max-w-lg lg:max-w-xl cursor-grab"
           >
             <div className="relative bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl border border-olive/20 overflow-hidden max-h-[80vh] flex flex-col">
               {/* Header */}

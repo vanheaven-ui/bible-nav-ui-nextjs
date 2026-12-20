@@ -102,7 +102,7 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
   const [highlightVerse, setHighlightVerse] = useState<number | null>(null);
   const [signInPrompt, setSignInPrompt] = useState<{
     verse: number;
-    action: "favorite" | "note";
+    action: "favorite" | "note" | "ai";
   } | null>(null);
 
   const highlightTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -341,6 +341,24 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
 
   const dismissSignIn = useCallback(() => setSignInPrompt(null), []);
 
+  // Verse-level AI actions (mobile card buttons + desktop verse panel).
+  // Guests get the inline sign-in prompt instead of a 401 error.
+  const handleVerseAiAction = useCallback(
+    (verse: Verse, action: "explain_verse" | "cross_references") => {
+      if (!session) {
+        setSignInPrompt({ verse: verse.verse_number, action: "ai" });
+        return;
+      }
+      requestAction({
+        action,
+        book: bookName,
+        chapter: chapterNumber,
+        verse: verse.verse_number,
+      });
+    },
+    [session, bookName, chapterNumber, requestAction]
+  );
+
   const handleSaveNote = useCallback(
     async (verseNumber?: number) => {
       if (!session) {
@@ -424,7 +442,7 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
   // Inline sign-in prompt shown next to the control the guest tried to use.
   const renderSignInPrompt = (
     verseNumber: number,
-    action: "favorite" | "note"
+    action: "favorite" | "note" | "ai"
   ) =>
     signInPrompt?.verse === verseNumber &&
     signInPrompt.action === action &&
@@ -434,7 +452,9 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
         onClick={(e) => e.stopPropagation()}
         className="mt-2 flex items-center gap-2 rounded-lg border border-gold/50 bg-cream px-2 py-1.5"
       >
-        <span className="text-xs text-taupe">Sign in to save</span>
+        <span className="text-xs text-taupe">
+          {action === "ai" ? "Sign in to use AI study tools" : "Sign in to save"}
+        </span>
         <Link
           href="/login"
           className="rounded text-xs font-semibold text-crimson underline underline-offset-2 hover:text-wine focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
@@ -564,7 +584,13 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
                       signInPrompt.action === "note" &&
                       !session
                     }
+                    showAiSignIn={
+                      signInPrompt?.verse === verse.verse_number &&
+                      signInPrompt.action === "ai" &&
+                      !session
+                    }
                     onOpen={openVersePanel}
+                    onVerseAiAction={handleVerseAiAction}
                     onToggleFavorite={toggleFavorite}
                     onNoteAction={handleMobileNoteAction}
                     onSaveNote={handleSaveNote}
@@ -606,13 +632,9 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
                     <button
                       type="button"
                       onClick={() =>
-                        requestAction({
-                          action: "explain_verse",
-                          book: bookName,
-                          chapter: chapterNumber,
-                          verse: selectedVerse.verse_number,
-                        })
+                        handleVerseAiAction(selectedVerse, "explain_verse")
                       }
+                      aria-label={`Explain ${bookName} ${chapterNumber}:${selectedVerse.verse_number} with AI`}
                       className="rounded-full border border-olive/30 bg-white/70 px-3 py-1 text-xs font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
                     >
                       Explain {bookName} {chapterNumber}:
@@ -621,18 +643,15 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
                     <button
                       type="button"
                       onClick={() =>
-                        requestAction({
-                          action: "cross_references",
-                          book: bookName,
-                          chapter: chapterNumber,
-                          verse: selectedVerse.verse_number,
-                        })
+                        handleVerseAiAction(selectedVerse, "cross_references")
                       }
+                      aria-label={`Find cross-references for ${bookName} ${chapterNumber}:${selectedVerse.verse_number}`}
                       className="rounded-full border border-olive/30 bg-white/70 px-3 py-1 text-xs font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
                     >
                       Cross-references
                     </button>
                   </div>
+                  {renderSignInPrompt(selectedVerse.verse_number, "ai")}
                 </div>
 
                 <div className="p-4 space-y-3">

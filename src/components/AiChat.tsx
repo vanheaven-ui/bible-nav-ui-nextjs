@@ -297,7 +297,18 @@ const AiChat: React.FC = () => {
                       Ask a question about the{" "}
                       <span className="font-semibold text-crimson">Bible</span>…
                     </p>
-                    {pageContext && (
+                    {pageContext && sessionStatus === "unauthenticated" && (
+                      <p className="mt-4 text-sm text-taupe font-sans">
+                        <Link
+                          href="/login"
+                          className="font-semibold text-crimson underline underline-offset-2 hover:text-wine"
+                        >
+                          Sign in
+                        </Link>{" "}
+                        to use AI study tools on this chapter.
+                      </p>
+                    )}
+                    {pageContext && sessionStatus === "authenticated" && (
                       <div className="mt-4 flex flex-wrap gap-2">
                         {pageContext.verse != null && (
                           <>
@@ -332,22 +343,20 @@ const AiChat: React.FC = () => {
                             </button>
                           </>
                         )}
-                        {sessionStatus === "authenticated" && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              requestAction({
-                                action: "summarize_notes",
-                                book: pageContext.book,
-                                chapter: pageContext.chapter,
-                              })
-                            }
-                            className="rounded-full border border-olive/30 bg-white/70 px-3 py-1 text-xs font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
-                          >
-                            Summarize my notes on {pageContext.book}{" "}
-                            {pageContext.chapter}
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            requestAction({
+                              action: "summarize_notes",
+                              book: pageContext.book,
+                              chapter: pageContext.chapter,
+                            })
+                          }
+                          className="rounded-full border border-olive/30 bg-white/70 px-3 py-1 text-xs font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+                        >
+                          Summarize my notes on {pageContext.book}{" "}
+                          {pageContext.chapter}
+                        </button>
                       </div>
                     )}
                   </div>
