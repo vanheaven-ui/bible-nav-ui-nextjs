@@ -5,15 +5,19 @@ import ReactMarkdown from "react-markdown";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ChevronDown, Sparkles, Square } from "lucide-react";
+import { ChevronDown, History, Plus, Sparkles, Square, Trash2 } from "lucide-react";
 import { linkifyBibleReferences } from "@/lib/bibleApi";
 import {
   AiRequestError,
+  deleteAiConversation,
+  getAiConversation,
+  listAiConversations,
   streamAiChat,
   streamAiAction,
   truncateAfterLastUser,
   type AiActionRequest,
   type AiChatMessage,
+  type AiConversationSummary,
   type StreamOptions,
 } from "@/lib/aiStream";
 import { useAiDrawerStore } from "@/store/aiDrawerStore";
@@ -50,6 +54,14 @@ const AiChat: React.FC = () => {
   const [isOpen, setIsOpen] = useState(true);
   const [chip, setChip] = useState<string | null>(null);
   const [truncatedNotes, setTruncatedNotes] = useState(false);
+  const [conversationId, setConversationId] = useState<string | null>(null);
+
+  // History panel (signed-in users only)
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyItems, setHistoryItems] = useState<AiConversationSummary[] | null>(null);
+  const [historyStatus, setHistoryStatus] = useState<"idle" | "loading" | "error">("idle");
+  const [historyNextCursor, setHistoryNextCursor] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const actionRequest = useAiDrawerStore((s) => s.actionRequest);
   const clearActionRequest = useAiDrawerStore((s) => s.clearActionRequest);
@@ -113,6 +125,9 @@ const AiChat: React.FC = () => {
           onMeta: (meta) => {
             if (meta.truncatedNotes) setTruncatedNotes(true);
           },
+          onDone: (info) => {
+            if (info.conversationId) setConversationId(info.conversationId);
+          },
         });
         setStatus("idle");
       } catch (err) {
@@ -152,8 +167,10 @@ const AiChat: React.FC = () => {
     clearActionRequest();
     setChip(actionChipLabel(actionRequest));
     setTruncatedNotes(false);
-    void streamRequest((options) => streamAiAction(actionRequest, options));
-  }, [actionRequest, busy, clearActionRequest, streamRequest]);
+    void streamRequest((options) =>
+      streamAiAction(actionRequest, options, conversationId ?? undefined)
+    );
+  }, [actionRequest, busy, clearActionRequest, streamRequest, conversationId]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -172,7 +189,7 @@ const AiChat: React.FC = () => {
     ];
     setMessages((prev) => [...prev, userEntry]);
     await streamRequest((options) =>
-      streamAiChat(history.slice(-MAX_TRANSCRIPT_MESSAGES), options)
+      streamAiChat(history.slice(-MAX_TRANSCRIPT_MESSAGES), options, conversationId ?? undefined)
     );
   };
 
@@ -189,8 +206,78 @@ const AiChat: React.FC = () => {
     setMessages(kept);
     const history = kept.map(({ role, content }) => ({ role, content }));
     void streamRequest((options) =>
-      streamAiChat(history.slice(-MAX_TRANSCRIPT_MESSAGES), options)
+      streamAiChat(history.slice(-MAX_TRANSCRIPT_MESSAGES), options, conversationId ?? undefined)
     );
+  };
+
+  // ---------- Conversation history (signed-in users) ----------
+
+  const resetChat = useCallback(() => {
+    setMessages([]);
+    setInput("");
+    setError(null);
+    setChip(null);
+    setTruncatedNotes(false);
+    setConversationId(null);
+    setConfirmDeleteId(null);
+  }, []);
+
+  const loadHistory = useCallback(async (cursor?: string) => {
+    setHistoryStatus("loading");
+    try {
+      const data = await listAiConversations(cursor);
+      setHistoryItems((prev) =>
+        cursor && prev ? [...prev, ...data.conversations] : data.conversations
+      );
+      setHistoryNextCursor(data.nextCursor);
+      setHistoryStatus("idle");
+    } catch {
+      setHistoryStatus("error");
+    }
+  }, []);
+
+  const toggleHistory = () => {
+    const next = !historyOpen;
+    setHistoryOpen(next);
+    if (next && historyItems === null) void loadHistory();
+  };
+
+  const openConversation = async (id: string) => {
+    if (busy) return;
+    try {
+      const data = await getAiConversation(id);
+      setMessages(
+        data.messages
+          .filter(
+            (m) =>
+              (m.role === "user" || m.role === "assistant") &&
+              m.content.length > 0
+          )
+          .map((m) => ({
+            id: nextIdRef.current++,
+            role: m.role as "user" | "assistant",
+            content: m.content,
+          }))
+      );
+      setConversationId(id);
+      setChip(null);
+      setError(null);
+      setTruncatedNotes(false);
+      setHistoryOpen(false);
+    } catch {
+      setError({ message: "Could not load that conversation." });
+    }
+  };
+
+  const removeConversation = async (id: string) => {
+    setConfirmDeleteId(null);
+    try {
+      await deleteAiConversation(id);
+      setHistoryItems((prev) => prev?.filter((c) => c.id !== id) ?? prev);
+      if (id === conversationId) resetChat();
+    } catch {
+      setError({ message: "Could not delete that conversation." });
+    }
   };
 
   const statusText =
@@ -281,6 +368,127 @@ const AiChat: React.FC = () => {
                     <span className="text-xs text-taupe">
                       Showing your 30 most recent notes.
                     </span>
+                  )}
+                </div>
+              )}
+
+              {/* History + New chat (signed-in users only) */}
+              {sessionStatus === "authenticated" && (
+                <div className="px-6 pt-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={toggleHistory}
+                      aria-expanded={historyOpen}
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-olive/30 bg-white/70 px-4 text-sm font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+                    >
+                      <History size={16} />
+                      History
+                    </button>
+                    <button
+                      type="button"
+                      onClick={resetChat}
+                      disabled={busy}
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-olive/30 bg-white/70 px-4 text-sm font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson disabled:opacity-50"
+                    >
+                      <Plus size={16} />
+                      New chat
+                    </button>
+                  </div>
+
+                  {historyOpen && (
+                    <div
+                      role="region"
+                      aria-label="Conversation history"
+                      className="mt-3 max-h-56 overflow-y-auto rounded-xl border border-olive/20 bg-white/60"
+                    >
+                      {historyStatus === "loading" && historyItems === null ? (
+                        <p className="px-4 py-3 text-sm text-taupe">Loading history…</p>
+                      ) : historyStatus === "error" && historyItems === null ? (
+                        <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm text-crimson">
+                          <span>Could not load history.</span>
+                          <button
+                            type="button"
+                            onClick={() => void loadHistory()}
+                            className="min-h-11 rounded-full px-3 font-semibold hover:bg-crimson/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+                          >
+                            Retry
+                          </button>
+                        </div>
+                      ) : historyItems && historyItems.length > 0 ? (
+                        <ul className="divide-y divide-olive/10">
+                          {historyItems.map((c) => (
+                            <li key={c.id} className="flex items-center gap-1 px-2 py-1">
+                              {confirmDeleteId === c.id ? (
+                                <div className="flex w-full flex-wrap items-center gap-2 px-2 py-2 text-sm">
+                                  <span className="text-ink">Delete this chat?</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => void removeConversation(c.id)}
+                                    className="min-h-11 rounded-full bg-crimson px-3 font-semibold text-white hover:bg-wine focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+                                  >
+                                    Delete
+                                  </button>
+                                  <button
+                                    type="button"
+                                    autoFocus
+                                    onClick={() => setConfirmDeleteId(null)}
+                                    className="min-h-11 rounded-full px-3 font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              ) : (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => void openConversation(c.id)}
+                                    disabled={busy}
+                                    className="min-h-11 flex-1 truncate rounded-lg px-2 text-left text-sm text-ink hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson disabled:opacity-50"
+                                  >
+                                    <span className="block truncate font-semibold">
+                                      {c.title ?? "Untitled chat"}
+                                    </span>
+                                    <span className="block text-xs text-taupe">
+                                      {new Date(c.updatedAt).toLocaleDateString(undefined, {
+                                        month: "short",
+                                        day: "numeric",
+                                      })}
+                                      {" · "}
+                                      {c.messageCount} messages
+                                    </span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteId(c.id)}
+                                    aria-label={`Delete conversation ${c.title ?? "untitled"}`}
+                                    className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-taupe hover:bg-crimson/10 hover:text-crimson focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+                                  >
+                                    <Trash2 size={16} />
+                                  </button>
+                                </>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="px-4 py-3 text-sm text-taupe">
+                          No saved conversations yet.
+                        </p>
+                      )}
+                      {historyNextCursor && (
+                        <div className="border-t border-olive/10 px-2 py-1">
+                          <button
+                            type="button"
+                            onClick={() => void loadHistory(historyNextCursor)}
+                            disabled={historyStatus === "loading"}
+                            className="min-h-11 w-full rounded-lg px-3 text-sm font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson disabled:opacity-50"
+                          >
+                            {historyStatus === "loading" ? "Loading…" : "Load more"}
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
               )}
