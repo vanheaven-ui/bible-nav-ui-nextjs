@@ -44,7 +44,12 @@ export interface VerseCardProps {
   noteContent: Descendant[];
   showFavoriteSignIn: boolean;
   showNoteSignIn: boolean;
+  showAiSignIn: boolean;
   onOpen: (verse: Verse) => void;
+  onVerseAiAction: (
+    verse: Verse,
+    action: "explain_verse" | "cross_references"
+  ) => void;
   onToggleFavorite: (verse: Verse) => void;
   onNoteAction: (verseNumber: number) => void;
   onSaveNote: (verseNumber: number) => void;
@@ -54,14 +59,20 @@ export interface VerseCardProps {
   onNoteContentChange: (content: Descendant[]) => void;
 }
 
-function SignInPrompt({ onDismiss }: { onDismiss: () => void }) {
+function SignInPrompt({
+  onDismiss,
+  message = "Sign in to save",
+}: {
+  onDismiss: () => void;
+  message?: string;
+}) {
   return (
     <div
       role="alert"
       onClick={(e) => e.stopPropagation()}
       className="mt-2 flex items-center gap-2 rounded-lg border border-gold/50 bg-cream px-2 py-1.5"
     >
-      <span className="text-xs text-taupe">Sign in to save</span>
+      <span className="text-xs text-taupe">{message}</span>
       <Link
         href="/login"
         className="rounded text-xs font-semibold text-crimson underline underline-offset-2 hover:text-wine focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
@@ -99,7 +110,9 @@ const VerseCard = React.memo(function VerseCard({
   noteContent,
   showFavoriteSignIn,
   showNoteSignIn,
+  showAiSignIn,
   onOpen,
+  onVerseAiAction,
   onToggleFavorite,
   onNoteAction,
   onSaveNote,
@@ -272,6 +285,12 @@ const VerseCard = React.memo(function VerseCard({
         ))}
 
         {showNoteSignIn && <SignInPrompt onDismiss={onDismissSignIn} />}
+        {showAiSignIn && (
+          <SignInPrompt
+            onDismiss={onDismissSignIn}
+            message="Sign in to use AI study tools"
+          />
+        )}
 
         {isEditingMobile ? (
           <div className="space-y-2" onClick={(e) => e.stopPropagation()}>
@@ -314,6 +333,35 @@ const VerseCard = React.memo(function VerseCard({
             + Add Note
           </button>
         )}
+
+        {/* AI study actions — mobile only; desktop uses the verse panel */}
+        <div
+          className="flex flex-wrap gap-2"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onVerseAiAction(verse, "explain_verse");
+            }}
+            aria-label={`Explain ${bookName} ${chapterNumber}:${verse.verse_number} with AI`}
+            className="min-h-[44px] flex-1 basis-36 rounded-lg border border-olive/30 bg-white/70 px-3 py-2 text-sm font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+          >
+            Explain verse
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onVerseAiAction(verse, "cross_references");
+            }}
+            aria-label={`Find cross-references for ${bookName} ${chapterNumber}:${verse.verse_number}`}
+            className="min-h-[44px] flex-1 basis-36 rounded-lg border border-olive/30 bg-white/70 px-3 py-2 text-sm font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+          >
+            Cross-references
+          </button>
+        </div>
       </div>
     </motion.div>
   );
