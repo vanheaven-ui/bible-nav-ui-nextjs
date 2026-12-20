@@ -24,6 +24,30 @@ export interface AiStreamMeta {
   truncatedNotes?: boolean;
 }
 
+export interface AiConversationSummary {
+  id: string;
+  title: string | null;
+  book: string | null;
+  chapter: number | null;
+  verse: number | null;
+  action: string | null;
+  createdAt: string;
+  updatedAt: string;
+  messageCount: number;
+}
+
+export interface AiConversationMessage {
+  id: string;
+  role: string;
+  content: string;
+  createdAt: string;
+}
+
+export interface AiConversationDetail {
+  conversation: Omit<AiConversationSummary, "messageCount">;
+  messages: AiConversationMessage[];
+}
+
 export class AiRequestError extends Error {
   status?: number;
   retryAfterSeconds?: number;
@@ -51,12 +75,16 @@ interface AiStreamEvent {
   text?: string;
   message?: string;
   truncatedNotes?: boolean;
+  conversationId?: string;
 }
 
 export interface StreamOptions {
   signal?: AbortSignal;
   onToken: (text: string) => void;
   onMeta?: (meta: AiStreamMeta) => void;
+  // Fired when the server finishes successfully; carries the id of the
+  // persisted conversation so follow-up messages attach to it.
+  onDone?: (info: { conversationId?: string }) => void;
 }
 
 async function readErrorMessage(response: Response): Promise<string> {
@@ -123,8 +151,15 @@ async function streamAiRequest(
       throw new AiRequestError(
         event.message ?? "The AI response was interrupted. Please try again."
       );
+    } else if (event.type === "done") {
+      options.onDone?.({
+        conversationId:
+          typeof event.conversationId === "string"
+            ? event.conversationId
+            : undefined,
+      });
     }
-    // "done" needs no action — the stream closing ends the read loop.
+    // "done" needs no other action — the stream closing ends the read loop.
   };
 
   try {
@@ -149,18 +184,73 @@ async function streamAiRequest(
 }
 
 // Free-form chat: sends the recent transcript; the server streams the reply.
+// Pass conversationId to continue a saved conversation (server verifies
+// ownership); omit it to start a new one — the done event returns its id.
 export function streamAiChat(
   messages: AiChatMessage[],
-  options: StreamOptions
+  options: StreamOptions,
+  conversationId?: string
 ): Promise<void> {
-  return streamAiRequest({ messages }, options);
+  return streamAiRequest(
+    conversationId ? { messages, conversationId } : { messages },
+    options
+  );
 }
 
 // Context-aware action: sends only structured context — the server builds
 // the prompt and fetches verse/note data itself.
 export function streamAiAction(
   request: AiActionRequest,
-  options: StreamOptions
+  options: StreamOptions,
+  conversationId?: string
 ): Promise<void> {
-  return streamAiRequest(request, options);
+  return streamAiRequest(
+    conversationId ? { ...request, conversationId } : request,
+    options
+  );
+}
+
+// ---------- Conversation history (signed-in users) ----------
+
+async function readJsonError(response: Response): Promise<string> {
+  try {
+    const body: unknown = await response.json();
+    if (
+      body !== null &&
+      typeof body === "object" &&
+      "error" in body &&
+      typeof (body as { error: unknown }).error === "string"
+    ) {
+      return (body as { error: string }).error;
+    }
+  } catch {
+    // fall through
+  }
+  return "The request failed. Please try again.";
+}
+
+export async function listAiConversations(
+  cursor?: string
+): Promise<{ conversations: AiConversationSummary[]; nextCursor: string | null }> {
+  const url = cursor
+    ? `/api/ai/conversations?cursor=${encodeURIComponent(cursor)}`
+    : "/api/ai/conversations";
+  const response = await fetch(url);
+  if (!response.ok) throw new AiRequestError(await readJsonError(response), response.status);
+  return response.json();
+}
+
+export async function getAiConversation(
+  id: string
+): Promise<AiConversationDetail> {
+  const response = await fetch(`/api/ai/conversations/${encodeURIComponent(id)}`);
+  if (!response.ok) throw new AiRequestError(await readJsonError(response), response.status);
+  return response.json();
+}
+
+export async function deleteAiConversation(id: string): Promise<void> {
+  const response = await fetch(`/api/ai/conversations/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+  if (!response.ok) throw new AiRequestError(await readJsonError(response), response.status);
 }

@@ -99,11 +99,18 @@ const aiChatMessageSchema = z.object({
   content: z.string().min(1).max(4000),
 });
 
+// Prisma cuid() ids are 25 chars: 'c' + 24 base36 chars.
+const conversationId = z
+  .string()
+  .regex(/^c[a-z0-9]{24}$/, "Invalid conversation id")
+  .optional();
+
 // Client sends its recent transcript; the last message must be the user's
 // question so the model always has a fresh prompt to answer.
 export const aiChatRequestSchema = z
   .object({
     messages: z.array(aiChatMessageSchema).min(1).max(24),
+    conversationId,
   })
   .refine((body) => body.messages[body.messages.length - 1]?.role === "user", {
     message: "The last message must be from the user",
@@ -129,22 +136,36 @@ export const aiActionRequestSchema = z
       book: aiBookName,
       chapter: aiChapterNumber,
       verse: aiVerseNumber,
+      conversationId,
     }),
     z.object({
       action: z.literal("cross_references"),
       book: aiBookName,
       chapter: aiChapterNumber,
       verse: aiVerseNumber,
+      conversationId,
     }),
     z.object({
       action: z.literal("summarize_notes"),
       book: aiBookName,
       chapter: aiChapterNumber,
+      conversationId,
     }),
   ])
   .refine(isKnownChapter, {
     message: "Unknown book or chapter out of range",
   });
+
+// ---------- AI conversation history ----------
+
+export const conversationIdSchema = z
+  .string()
+  .regex(/^c[a-z0-9]{24}$/, "Invalid conversation id");
+
+export const conversationListQuerySchema = z.object({
+  cursor: conversationIdSchema.optional(),
+  limit: z.coerce.number().int().min(1).max(20).optional(),
+});
 
 // ---------- Helpers ----------
 

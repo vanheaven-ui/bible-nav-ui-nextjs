@@ -23,6 +23,7 @@ model User {
   favorites     Favorite[]
   notes         Note[]
   sessions      Session[]
+  conversations Conversation[]
 }
 
 /// OAuth Accounts (Google, etc.)
@@ -76,6 +77,35 @@ model Note {
 
   @@index([userId])
   @@index([userId, book, chapter])
+}
+
+/// AI study conversations (signed-in users only)
+model Conversation {
+  id         String    @id @default(cuid())
+  userId     String
+  title      String?
+  book       String?
+  chapter    Int?
+  verse      Int?
+  action     String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages   Message[]
+
+  @@index([userId, updatedAt])
+}
+
+/// Single turn inside an AI conversation
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  role           String
+  content        String
+  createdAt      DateTime     @default(now())
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId])
 }
 
 /// Favorite verses

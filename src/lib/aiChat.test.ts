@@ -59,6 +59,28 @@ describe("aiChatRequestSchema", () => {
         .success
     ).toBe(false);
   });
+
+  it("accepts a cuid conversationId and rejects malformed ones", () => {
+    const cuid = `c${"a".repeat(24)}`;
+    expect(
+      aiChatRequestSchema.safeParse({
+        messages: [msg("user")],
+        conversationId: cuid,
+      }).success
+    ).toBe(true);
+    expect(
+      aiChatRequestSchema.safeParse({
+        messages: [msg("user")],
+        conversationId: "not-a-cuid",
+      }).success
+    ).toBe(false);
+    expect(
+      aiChatRequestSchema.safeParse({
+        messages: [msg("user")],
+        conversationId: 42,
+      }).success
+    ).toBe(false);
+  });
 });
 
 // ---------- Action request schema ----------
@@ -126,6 +148,28 @@ describe("aiActionRequestSchema", () => {
         book: "John",
         chapter: 3,
         verse: 1.5,
+      }).success
+    ).toBe(false);
+  });
+
+  it("accepts an optional cuid conversationId", () => {
+    const cuid = `c${"a".repeat(24)}`;
+    expect(
+      aiActionRequestSchema.safeParse({
+        action: "explain_verse",
+        book: "John",
+        chapter: 3,
+        verse: 16,
+        conversationId: cuid,
+      }).success
+    ).toBe(true);
+    expect(
+      aiActionRequestSchema.safeParse({
+        action: "explain_verse",
+        book: "John",
+        chapter: 3,
+        verse: 16,
+        conversationId: "bogus",
       }).success
     ).toBe(false);
   });
@@ -284,6 +328,27 @@ describe("streamAiChat", () => {
       book: "John",
       chapter: 3,
       verse: 16,
+    });
+  });
+
+  it("sends conversationId and reports it via onDone", async () => {
+    const cuid = `c${"a".repeat(24)}`;
+    const body = `data: {"type":"done","conversationId":"${cuid}"}\n\n`;
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(sseResponse(body)));
+
+    const done: { conversationId?: string }[] = [];
+    await streamAiChat(
+      [{ role: "user", content: "hi" }],
+      { onToken: () => {}, onDone: (info) => done.push(info) },
+      cuid
+    );
+
+    expect(done).toEqual([{ conversationId: cuid }]);
+    const fetchMock = vi.mocked(fetch);
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toEqual({
+      messages: [{ role: "user", content: "hi" }],
+      conversationId: cuid,
     });
   });
 
