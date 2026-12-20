@@ -128,14 +128,15 @@ Goal: pages render on the server, are indexable, and load fast. Biggest portfoli
 
 ## Phase 5 — Tests, CI & polish
 
-### 5.1 `phase-5/unit-tests` — this PR
+### 5.1 `phase-5/unit-tests` — merged
 - Vitest for `bibleApi` parsing/search-reference logic, API route validation, slate utils.
 - **Result**: gap-fill pass — no source changes needed (all logic already exported/pure). Added `validation.test.ts` (favorites/notes/signup/conversation schemas, `intParam`, Slate content bounds), `rateLimit.test.ts` (window reset, per-key isolation, sweep, `clientIp` precedence — fake timers), `formatDate.test.ts`, `siteUrl.test.ts`, `backendApi.test.ts` (error shape/status, non-JSON handling, date parsing, query strings); extended `bibleApi.test.ts` (reference-path search for multi-word books — Phase 0 regression, chapter/verse/books fetchers, SuperSearch→bible-api fallback, translation-key fallback); new route tests for favorites/notes/signup POST (400-not-500, 401, happy path, signup rate limit) and `GET /api/ai/conversations` (pagination, 400s). Phase 0 regressions covered: multi-word references (parse + reference-search routing), OT/NT split (`isOldTestamentBook` on canonical names, no `Number(id)`), abort-race on verse refresh (`useVerse.test.ts`), zod 400-not-500 (route tests above). 220 tests, all deterministic (mocked fetch/Prisma/session, fake timers).
-- **Done when**: `pnpm test` covers the bug-fix regressions from Phase 0.
+- **Done when**: `pnpm test` covers the bug-fix regressions from Phase 0. ✅
 
-### 5.2 `phase-5/e2e-smoke`
+### 5.2 `phase-5/e2e-smoke` — this PR
 - Playwright (or minimal) smoke: home renders, book→chapter loads, search works, login page loads. Run in CI on PRs.
-- **Done when**: CI runs smoke tests; flaky external API calls are mocked.
+- **Result**: `@playwright/test@1.65.2` (exact pin), chromium-only, `e2e/smoke.spec.ts` — 7 guest tests (home hero/VOTD/Quick Search, /books OT-NT split + book→chapter→next-chapter Genesis 50→Exodus 1, search Go-to card + keyword results + 500/Retry via `page.route`, login/signup forms, 404 page, no `/api/favorites`·`/api/notes` calls as guest). SSR upstreams mocked by `e2e/mock-upstream.cjs` preloaded into the Next server process (`node --require`, zero prod-code changes, no env vars); client-side search calls mocked with `page.route`. `webServer` = `node e2e/run-server.mjs` (wipes `.next`, `next build` + `next start`, dummy env). Vitest excludes `e2e/**`; scripts `test:e2e`/`test:e2e:ui`; CI `e2e` job with browser cache + report/trace artifacts. Note: chapter route is ISR so `/books/John/999` serves the 404 UI with HTTP 200 (soft-404) — test asserts the page, not the status. 7/7 pass twice locally.
+- **Done when**: CI runs smoke tests; flaky external API calls are mocked. ✅
 
 ### 5.3 `phase-5/lighthouse-ci`
 - Lighthouse CI workflow; budgets for Performance/SEO/A11y/BP.
