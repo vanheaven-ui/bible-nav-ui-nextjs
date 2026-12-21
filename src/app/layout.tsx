@@ -16,7 +16,7 @@ const montserrat = Montserrat({
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
   title: {
-    default: "Bible Nav — Read, Search & Study the Bible",
+    default: "Bible Nav:- Read, Search & Study the Bible",
     template: "%s · Bible Nav",
   },
   description:
