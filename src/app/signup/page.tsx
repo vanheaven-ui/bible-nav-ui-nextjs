@@ -191,13 +191,15 @@ const SignupPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
                 className="absolute inset-y-0 right-0 top-6 flex items-center pr-3 text-olive outline-none hover:text-taupe"
                 disabled={loading || googleLoading}
               >
                 {showPassword ? (
-                  <EyeOff className="h-5 w-5" />
+                  <EyeOff className="h-5 w-5" aria-hidden="true" />
                 ) : (
-                  <Eye className="h-5 w-5" />
+                  <Eye className="h-5 w-5" aria-hidden="true" />
                 )}
               </button>
             </div>
@@ -267,7 +269,7 @@ const SignupPage: React.FC = () => {
           <button
             onClick={handleGoogleSignUp}
             disabled={googleLoading || loading}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-gold px-4 py-3 text-sm font-semibold text-white transition hover:bg-harvest focus:outline-none focus:ring-2 focus:ring-crimson focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-gold px-4 py-3 text-sm font-semibold text-ink transition hover:bg-harvest focus:outline-none focus:ring-2 focus:ring-crimson focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {googleLoading ? (
               <>

@@ -13,6 +13,17 @@ interface Props {
 const SEARCH_ERROR =
   "Something went wrong with the connection. Please try again.";
 
+// This route is dynamic (it reads searchParams), so Next streams the
+// metadata API output into <body> rather than <head> — search engines and
+// Lighthouse only honor head metadata. Rendering the tags directly lets
+// React float them into <head> during SSR. The ?q= noindex rule is handled
+// by src/middleware.ts via X-Robots-Tag.
+const SEARCH_METADATA = {
+  title: "Search · Bible Nav",
+  description:
+    "Search the Bible by keyword or reference, such as John 3:16.",
+};
+
 const SearchPage = async ({ searchParams }: Props) => {
   const { q } = await searchParams;
   const query = (Array.isArray(q) ? q[0] : q)?.trim() ?? "";
@@ -33,6 +44,8 @@ const SearchPage = async ({ searchParams }: Props) => {
 
   return (
     <div className="relative min-h-screen bg-parchment text-ink p-4 md:p-8 pt-24 md:pt-32 overflow-hidden">
+      <title>{SEARCH_METADATA.title}</title>
+      <meta name="description" content={SEARCH_METADATA.description} />
       <PageBackground />
       <SearchExplorer
         initialQuery={query}

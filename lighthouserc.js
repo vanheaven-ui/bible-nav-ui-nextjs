@@ -21,12 +21,13 @@ const CLS_MAX = 0.1;
 
 const BASE = "http://localhost:3000";
 
-// /login is intentionally non-indexable (robots.txt disallow) and /search
-// currently lacks a meta description — both are known findings, not fixed
-// here. SEO is therefore enforced at 0.95 only on indexable pages; the two
-// excluded pages get a warn-level floor so regressions still surface.
-const INDEXABLE_PATTERN = "^(?!.*(login|search)).*$";
-const EXCLUDED_PATTERN = "login|search";
+// /login is intentionally non-indexable (robots.txt disallow) — a known
+// finding, not fixed here. SEO is therefore enforced at 0.95 only on
+// indexable pages; /login gets a warn-level floor so regressions still
+// surface. /search was previously exempted for a missing meta description;
+// that was fixed in fix/a11y-seo-cleanup, so it is back under the 0.95 error.
+const INDEXABLE_PATTERN = "^(?!.*login).*$";
+const EXCLUDED_PATTERN = "login";
 
 module.exports = {
   ci: {
