@@ -129,7 +129,7 @@ const Navbar: React.FC = () => {
             className={`w-full text-center py-1.5 rounded-full text-xs font-bold transition-colors 
               ${
                 action.name === "Login"
-                  ? "bg-camel text-white hover:bg-bronze"
+                  ? "bg-camel text-ink hover:bg-bronze"
                   : "bg-cocoa text-white hover:bg-maroon"
               }
             `}
@@ -161,7 +161,7 @@ const Navbar: React.FC = () => {
             className={`w-full text-center py-2 rounded-lg font-bold transition-colors shadow-md
                     ${
                       action.name === "Login"
-                        ? "bg-camel text-white hover:bg-bronze"
+                        ? "bg-camel text-ink hover:bg-bronze"
                         : "bg-cocoa text-white hover:bg-maroon"
                     }
                     `}
@@ -267,7 +267,7 @@ const Navbar: React.FC = () => {
         {/* Mobile Menu Tab Button (Unique Design) */}
         <button
           onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-          className={`relative p-3 rounded-l-full bg-camel text-white hover:bg-bronze transition-all duration-300 focus:outline-none shadow-lg
+          className={`relative p-3 rounded-l-full bg-camel text-ink hover:bg-bronze transition-all duration-300 focus:outline-none shadow-lg
           ${isMobileMenuOpen ? "transform -translate-x-2" : ""}`}
           aria-label="Toggle navigation"
         >

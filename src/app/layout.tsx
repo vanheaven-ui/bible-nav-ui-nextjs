@@ -56,6 +56,16 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={`${montserrat.variable} ${montserrat.className} min-h-screen relative`}>
+        {/* parchment-bg.webp is the shared page background (PageBackground and
+            several pages set it as a CSS background); preloading surfaces it to
+            the preload scanner instead of waiting for CSS discovery. React
+            floats this link into <head>. */}
+        <link
+          rel="preload"
+          as="image"
+          href="/images/parchment-bg.webp"
+          fetchPriority="high"
+        />
         <div
           className="absolute inset-0 z-0 bg-cover bg-center bg-fixed"
           style={{ backgroundImage: "url('/nav-bg.webp')" }}

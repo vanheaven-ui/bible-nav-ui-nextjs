@@ -280,14 +280,14 @@ const SearchExplorer: React.FC<SearchExplorerProps> = ({
               Try a reference like{" "}
               <button
                 onClick={() => setQuery("John 3:16")}
-                className="font-semibold text-crimson underline underline-offset-2 hover:text-wine focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson rounded"
+                className="font-semibold text-wine underline underline-offset-2 hover:text-claret focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson rounded"
               >
                 John 3:16
               </button>{" "}
               or a keyword like{" "}
               <button
                 onClick={() => setQuery("love")}
-                className="font-semibold text-crimson underline underline-offset-2 hover:text-wine focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson rounded"
+                className="font-semibold text-wine underline underline-offset-2 hover:text-claret focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson rounded"
               >
                 love
               </button>
