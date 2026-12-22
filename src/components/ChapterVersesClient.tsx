@@ -474,8 +474,11 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
       </div>
     ) : null;
 
+  // Fixed height = viewport minus header clearance (pt-20/24), the back
+  // row (3.25/3.75rem), bottom padding (pb-20) and footer (h-16), so the
+  // verse list scrolls internally with no double scrollbar.
   return (
-    <div className="relative min-h-screen flex text-taupe">
+    <div className="relative flex h-[calc(100dvh-17.25rem)] sm:h-[calc(100dvh-17.75rem)] lg:h-[calc(100dvh-18.75rem)] shrink-0 text-taupe">
       <div
         className="absolute inset-0 -z-20 bg-cover bg-center"
         style={{ backgroundImage: "url('/images/parchment-bg.webp')" }}
@@ -483,11 +486,11 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
       <div className="absolute inset-0 -z-10 bg-parchment/85" />
 
       <ReadingProgress scrollRef={scrollContainerRef} />
-      <div className="flex w-full h-screen">
+      <div className="flex h-full w-full min-h-0">
         {/* Left: Verse cards */}
         <div
           ref={scrollContainerRef}
-          className="flex-1 overflow-y-auto h-screen"
+          className="flex-1 min-h-0 overflow-y-auto"
         >
           <div className="sticky top-0 z-10 bg-parchment/95 p-6 border-b border-olive/20">
             <div className="flex items-start justify-between gap-4">
@@ -540,7 +543,7 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
             )}
           </div>
 
-          <div className="p-6">
+          <div className="p-6 pb-24">
             <div className="mb-4">
               <ChapterNav prev={prevChapter} next={nextChapter} />
             </div>
@@ -616,7 +619,7 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
               animate={{ x: 0 }}
               exit={{ x: "100%" }}
               transition={{ type: "tween", duration: 0.3 }}
-              className="hidden sm:flex w-1/2 bg-cream/95 border-l border-gold/30 shadow-xl flex-col h-screen sticky top-0"
+              className="hidden sm:flex w-1/2 bg-cream/95 border-l border-gold/30 shadow-xl flex-col self-stretch sticky top-0 overflow-y-auto"
             >
               <div className="flex-1 overflow-y-auto">
                 <div className="p-4 flex justify-between items-center border-b border-olive/20 bg-cream sticky top-0 z-10">

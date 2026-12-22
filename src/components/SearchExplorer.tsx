@@ -416,7 +416,7 @@ const SearchExplorer: React.FC<SearchExplorerProps> = ({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 40 }}
             transition={{ duration: 0.3 }}
-            className="fixed bottom-8 right-8 z-50 p-4 rounded-full bg-crimson text-white shadow-xl hover:bg-gold hover:text-ink transition-all duration-300"
+            className="fixed bottom-40 right-8 z-50 p-4 rounded-full bg-crimson text-white shadow-xl hover:bg-gold hover:text-ink transition-all duration-300"
             aria-label="Scroll to top"
           >
             <ArrowUp className="w-6 h-6" />

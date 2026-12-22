@@ -117,10 +117,10 @@ const FavoritesPage: React.FC = () => {
     );
 
   return (
-    <div className="relative min-h-screen flex flex-col overflow-hidden text-ink">
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden text-ink">
       <PageBackground />
 
-      <div className="relative z-10 w-full max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-12 px-6 sm:px-10 lg:px-16 py-20">
+      <div className="relative z-10 w-full max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-12 px-6 sm:px-10 lg:px-16 pt-10 pb-20">
         {/* Header */}
         <header className="space-y-6 lg:sticky lg:top-20">
           <h1 className="text-4xl sm:text-6xl font-extrabold text-olive leading-tight">

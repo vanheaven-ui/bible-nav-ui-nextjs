@@ -46,7 +46,7 @@ const AIChatDrawer: React.FC = () => {
   return (
     <>
       {/* Floating Button with Tooltip */}
-      <div className="fixed bottom-8 right-8 z-50 group">
+      <div className="fixed bottom-20 right-8 z-50 group">
         <button
           onClick={toggle}
           className="flex items-center justify-center w-14 h-14 rounded-full bg-crimson text-white shadow-xl hover:bg-wine transition-all duration-300 transform hover:scale-110"

@@ -114,14 +114,14 @@ const LoginPage: React.FC = () => {
 
   if (status === "loading") {
     return (
-      <div className="flex min-h-screen items-center justify-center">
+      <div className="flex min-h-0 flex-1 items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-crimson" />
       </div>
     );
   }
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden">
+    <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden">
       {/* Background */}
       <div
         className="absolute inset-0 -z-20 bg-cover bg-center"

@@ -108,9 +108,8 @@ const Navbar: React.FC = () => {
   const renderDesktopAuthActions = () => (
     <div
       className={`
-            hidden lg:flex flex-col space-y-2 p-2 rounded-full border border-sand shadow-lg
+            hidden lg:flex flex-row items-center gap-1 px-3 py-1.5 rounded-full border border-sand shadow-lg
             bg-blush/70 backdrop-blur-sm transform hover:translate-y-[-2px] ${baseClasses}
-            ${isAuthenticated ? "w-24" : "w-28"}
         `}
     >
       {authActions.map((action) =>
@@ -118,7 +117,7 @@ const Navbar: React.FC = () => {
           <button
             key={action.name}
             onClick={(action as ActionButton).onClick}
-            className="w-full text-center py-1.5 bg-maroon text-white rounded-full text-xs font-bold hover:bg-cocoa transition-colors"
+            className="text-center px-3 py-1.5 bg-maroon text-white rounded-full text-xs font-bold hover:bg-cocoa transition-colors"
           >
             {action.name}
           </button>
@@ -126,7 +125,7 @@ const Navbar: React.FC = () => {
           <Link
             key={action.name}
             href={(action as ActionLink).href}
-            className={`w-full text-center py-1.5 rounded-full text-xs font-bold transition-colors 
+            className={`text-center px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-colors
               ${
                 action.name === "Login"
                   ? "bg-camel text-ink hover:bg-bronze"

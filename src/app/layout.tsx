@@ -75,9 +75,13 @@ export default function RootLayout({
 
         <div className="relative z-10 flex flex-col min-h-screen">
           <Navbar />
-          <BackButton />
           <ClientAuthWrapper>
-            <div className="flex-1 flex flex-col pt-24 bg-white bg-opacity-20 backdrop-blur-sm">
+            {/* pt clears the fixed header (64px mobile bar / ~76px desktop
+                ribbon); pb-20 keeps the last content clear of the fixed AI FAB.
+                BackButton lives inside so it sits below the header on every
+                route, including loading/error/404 states. */}
+            <div className="flex-1 flex flex-col pt-20 lg:pt-24 pb-20 bg-white bg-opacity-20 backdrop-blur-sm">
+              <BackButton />
               {children}
             </div>
             <AIChatDrawer />

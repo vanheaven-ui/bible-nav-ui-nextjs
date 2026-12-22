@@ -10,7 +10,7 @@ export default function BooksError({
 }) {
   return (
     <div
-      className="relative min-h-screen flex flex-col items-center justify-center px-4 text-taupe"
+      className="relative flex min-h-0 flex-1 flex-col items-center justify-center px-4 text-taupe"
       role="alert"
     >
       <div className="max-w-md w-full p-8 rounded-xl shadow-xl bg-parchment/80 border border-olive/30 text-center space-y-4">

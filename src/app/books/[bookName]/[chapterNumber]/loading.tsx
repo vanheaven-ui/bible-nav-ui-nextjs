@@ -1,11 +1,11 @@
 export default function ChapterLoading() {
   return (
     <div
-      className="relative min-h-screen flex text-taupe"
+      className="relative flex h-[calc(100dvh-17.25rem)] sm:h-[calc(100dvh-17.75rem)] lg:h-[calc(100dvh-18.75rem)] shrink-0 text-taupe"
       role="status"
       aria-label="Loading chapter"
     >
-      <div className="flex-1 overflow-y-auto h-screen">
+      <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="sticky top-0 z-10 bg-parchment/95 p-6 border-b border-olive/20">
           <div className="h-9 w-48 rounded bg-olive/20 animate-pulse" />
         </div>

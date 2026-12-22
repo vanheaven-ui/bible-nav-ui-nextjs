@@ -10,11 +10,11 @@ const HomePage = async () => {
   const verse = await fetchVerseOfTheDayServer();
 
   return (
-    <div className="relative min-h-screen flex flex-col overflow-hidden text-ink">
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden text-ink">
       <PageBackground />
 
       {/* Hero Section: two-column layout */}
-      <main className="relative z-10 w-full max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-12 px-6 sm:px-10 lg:px-16 py-20 items-center">
+      <main className="relative z-10 w-full max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-12 px-6 sm:px-10 lg:px-16 pt-12 pb-20 items-center">
         {/* Left side: Heading */}
         <header className="text-left space-y-6">
           <h1 className="text-4xl sm:text-6xl font-extrabold text-olive leading-tight">
