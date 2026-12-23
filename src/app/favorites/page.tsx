@@ -109,12 +109,13 @@ const FavoritesPage: React.FC = () => {
     }
   };
 
+  const verseHref = (verse: FavoriteVerse) =>
+    `/books/${encodeURIComponent(verse.book)}/${verse.chapter}?verse=${
+      verse.verseNumber
+    }`;
+
   const handleVerseClick = (verse: FavoriteVerse) =>
-    router.push(
-      `/books/${encodeURIComponent(verse.book)}/${verse.chapter}?verse=${
-        verse.verseNumber
-      }`
-    );
+    router.push(verseHref(verse));
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden text-ink">
@@ -216,7 +217,7 @@ const FavoritesPage: React.FC = () => {
                   <button
                     onClick={() => setActionError(null)}
                     aria-label="Dismiss error"
-                    className="rounded p-0.5 font-bold hover:text-wine focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+                    className="rounded p-1.5 font-bold hover:text-wine focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
                   >
                     ✕
                   </button>
@@ -234,9 +235,12 @@ const FavoritesPage: React.FC = () => {
                                   group-hover:border-gold/70 transition-all duration-500 ease-out pointer-events-none"
                   />
                   <div>
-                    <p className="text-olive font-bold text-xl">
+                    <Link
+                      href={verseHref(verse)}
+                      className="text-olive font-bold text-xl rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+                    >
                       {verse.book} {verse.chapter}:{verse.verseNumber}
-                    </p>
+                    </Link>
                     <p className="mt-2 text-taupe italic leading-relaxed">
                       &quot;{verse.verseText}&quot;
                     </p>

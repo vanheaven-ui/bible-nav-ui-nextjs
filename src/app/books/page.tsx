@@ -76,7 +76,7 @@ const BooksPage = async () => {
       />
       <div className="absolute inset-0 -z-10 bg-gradient-to-b from-parchment/90 to-parchment/70"></div>
 
-      <div className="relative z-10 flex-1 flex flex-col items-center pt-8 pb-16 px-4 sm:px-6 lg:px-8 w-full">
+      <div className="relative z-10 flex-1 flex flex-col items-center pt-10 pb-16 px-4 sm:px-6 lg:px-8 w-full">
         <div className="max-w-7xl w-full p-8 sm:p-12 rounded-xl shadow-xl space-y-12 bg-parchment/50 backdrop-blur-md border border-olive/30">
           <h1 className="text-4xl sm:text-5xl font-extrabold text-center text-olive mb-6">
             Explore Bible Books

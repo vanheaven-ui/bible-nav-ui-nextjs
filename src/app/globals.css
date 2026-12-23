@@ -4,6 +4,23 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Chrome geometry — single source for header/footer clearance.
+   --header-h: fixed header height (mobile bar h-16; desktop ribbon mt-3+h-16
+   plus rotation overshoot). --header-gap: breathing room below it.
+   --chrome-bottom: bottom zone reserved for the fixed AI FAB (pb-20). */
+:root {
+  --header-h: 4rem;
+  --header-gap: 0.5rem;
+  --chrome-bottom: 5rem;
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --header-h: 5rem;
+    --header-gap: 0.75rem;
+  }
+}
+
 /* Global styles */
 html,
 body {

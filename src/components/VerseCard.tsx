@@ -70,7 +70,7 @@ function SignInPrompt({
     <div
       role="alert"
       onClick={(e) => e.stopPropagation()}
-      className="mt-2 flex items-center gap-2 rounded-lg border border-gold/50 bg-cream px-2 py-1.5"
+      className="relative z-10 mt-2 flex items-center gap-2 rounded-lg border border-gold/50 bg-cream px-2 py-1.5"
     >
       <span className="text-xs text-taupe">{message}</span>
       <Link
@@ -85,7 +85,7 @@ function SignInPrompt({
           onDismiss();
         }}
         aria-label="Dismiss sign-in prompt"
-        className="ml-auto rounded p-0.5 text-olive hover:text-crimson focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+        className="ml-auto rounded p-1.5 text-olive hover:text-crimson focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
       >
         ✕
       </button>
@@ -179,13 +179,24 @@ const VerseCard = React.memo(function VerseCard({
   return (
     <motion.div
       id={`verse-${verse.verse_number}`}
-      onClick={() => onOpen(verse)}
-      whileHover={{ scale: 1.03 }}
-      className={`flex flex-col p-4 rounded-xl cursor-pointer shadow border border-olive/30 bg-parchment/60 transition-all duration-300 ${
+      className={`relative flex flex-col p-4 rounded-xl cursor-pointer shadow border border-olive/30 bg-parchment/60 transition-all duration-300 ${
         isHighlighted ? "bg-petal/70 border-crimson ring-2 ring-crimson/50" : ""
       } ${isFav || verseNotes.length > 0 ? "border-gold shadow-lg" : ""}`}
     >
-      <div className="flex justify-between items-start mb-2">
+      {/* Stretched button: the whole card opens the verse panel for pointer
+          users; this gives keyboard/AT users an equivalent, focusable action.
+          Interactive children sit at z-10 above it. */}
+      <button
+        type="button"
+        id={`open-verse-${verse.verse_number}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          onOpen(verse);
+        }}
+        aria-label={`Open ${bookName} ${chapterNumber}:${verse.verse_number} — verse text and notes`}
+        className="absolute inset-0 z-0 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+      />
+      <div className="relative z-10 flex justify-between items-start mb-2">
         <span className="font-bold text-crimson">
           {isHighlighted && (
             <span
@@ -202,7 +213,7 @@ const VerseCard = React.memo(function VerseCard({
             onClick={handleCopy}
             aria-label={`Copy ${bookName} ${chapterNumber}:${verse.verse_number}`}
             title="Copy verse"
-            className="rounded p-1 text-olive hover:text-crimson hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+            className="rounded p-1.5 text-olive hover:text-crimson hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
           >
             <Copy size={15} aria-hidden="true" />
           </button>
@@ -211,7 +222,7 @@ const VerseCard = React.memo(function VerseCard({
             onClick={handleShare}
             aria-label={`Share ${bookName} ${chapterNumber}:${verse.verse_number}`}
             title="Share verse"
-            className="rounded p-1 text-olive hover:text-crimson hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+            className="rounded p-1.5 text-olive hover:text-crimson hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
           >
             <Share2 size={15} aria-hidden="true" />
           </button>
@@ -228,7 +239,8 @@ const VerseCard = React.memo(function VerseCard({
           {favoriteLoading ? (
             <Spinner size={5} color={colors.crimson} />
           ) : (
-            <motion.div
+            <motion.button
+              type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 onToggleFavorite(verse);
@@ -239,16 +251,18 @@ const VerseCard = React.memo(function VerseCard({
                 stiffness: 500,
                 damping: 20,
               }}
-              title={heartTitle}
+              aria-label={heartTitle}
+              aria-pressed={isFav}
+              className="rounded-full p-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
             >
               <Heart
                 size={20}
                 stroke={isFav ? colors.crimson : colors.olive}
                 fill={isFav ? colors.crimson : "none"}
                 className="cursor-pointer transition-colors"
-                aria-label={heartTitle}
+                aria-hidden="true"
               />
-            </motion.div>
+            </motion.button>
           )}
         </div>
       </div>
@@ -274,7 +288,7 @@ const VerseCard = React.memo(function VerseCard({
       )}
 
       {/* Mobile notes/editor */}
-      <div className="mt-4 space-y-2 sm:hidden">
+      <div className="relative z-10 mt-4 space-y-2 sm:hidden">
         {verseNotes.map((note) => (
           <NoteCard
             key={note.id}
@@ -345,7 +359,7 @@ const VerseCard = React.memo(function VerseCard({
               e.stopPropagation();
               onVerseAiAction(verse, "explain_verse");
             }}
-            aria-label={`Explain ${bookName} ${chapterNumber}:${verse.verse_number} with AI`}
+            aria-label={`Explain verse — ${bookName} ${chapterNumber}:${verse.verse_number}`}
             className="min-h-[44px] flex-1 basis-36 rounded-lg border border-olive/30 bg-white/70 px-3 py-2 text-sm font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
           >
             Explain verse
@@ -356,7 +370,7 @@ const VerseCard = React.memo(function VerseCard({
               e.stopPropagation();
               onVerseAiAction(verse, "cross_references");
             }}
-            aria-label={`Find cross-references for ${bookName} ${chapterNumber}:${verse.verse_number}`}
+            aria-label={`Cross-references for ${bookName} ${chapterNumber}:${verse.verse_number}`}
             className="min-h-[44px] flex-1 basis-36 rounded-lg border border-olive/30 bg-white/70 px-3 py-2 text-sm font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
           >
             Cross-references

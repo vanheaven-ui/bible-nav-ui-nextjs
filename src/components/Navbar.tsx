@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuthStore } from "../store/authStore";
@@ -44,6 +44,27 @@ const Navbar: React.FC = () => {
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
+
+  const mobileToggleRef = useRef<HTMLButtonElement | null>(null);
+  const mobilePanelRef = useRef<HTMLDivElement | null>(null);
+
+  // Mobile menu a11y: Escape closes, focus moves to the first item on open
+  // and returns to the toggle on close.
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    const panel = mobilePanelRef.current;
+    panel
+      ?.querySelector<HTMLElement>("a, button")
+      ?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsMobileMenuOpen(false);
+        mobileToggleRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isMobileMenuOpen]);
 
   // Logout handler (Updated to use isMobileMenuOpen)
   const handleLogout = async () => {
@@ -265,10 +286,13 @@ const Navbar: React.FC = () => {
 
         {/* Mobile Menu Tab Button (Unique Design) */}
         <button
+          ref={mobileToggleRef}
           onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-          className={`relative p-3 rounded-l-full bg-camel text-ink hover:bg-bronze transition-all duration-300 focus:outline-none shadow-lg
+          aria-expanded={isMobileMenuOpen}
+          aria-controls="mobile-nav-panel"
+          className={`relative p-3 rounded-l-full bg-camel text-ink hover:bg-bronze transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-ink shadow-lg
           ${isMobileMenuOpen ? "transform -translate-x-2" : ""}`}
-          aria-label="Toggle navigation"
+          aria-label={isMobileMenuOpen ? "Close navigation" : "Open navigation"}
         >
           {/* Icon using existing SVGs */}
           <svg
@@ -299,10 +323,12 @@ const Navbar: React.FC = () => {
 
       {/* PEELING SCROLL TAB MENU */}
       <div
+        id="mobile-nav-panel"
+        ref={mobilePanelRef}
         className={`lg:hidden fixed top-0 right-0 h-full w-[80%] max-w-sm pt-20 pb-4 
           bg-gradient-to-b from-blush to-wheat border-l-4 border-b-4 border-camel shadow-2xl z-40
-          transform transition-transform duration-500 ease-in-out
-          ${isMobileMenuOpen ? "translate-x-0" : "translate-x-full"}`}
+          transform transition-all duration-500 ease-in-out
+          ${isMobileMenuOpen ? "translate-x-0 visible" : "translate-x-full invisible"}`}
       >
         <div className="flex flex-col items-start space-y-2 p-6 h-full">
           {/* User Greeting */}

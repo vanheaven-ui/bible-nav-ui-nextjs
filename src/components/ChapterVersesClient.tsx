@@ -322,6 +322,20 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
     [notesByVerse]
   );
 
+  const closeVersePanel = useCallback(() => {
+    const verseNum = selectedVerseRef.current?.verse_number;
+    setSelectedVerse(null);
+    // Return focus to the card's open button so keyboard users don't lose
+    // their place when the panel unmounts.
+    if (verseNum != null) {
+      requestAnimationFrame(() =>
+        document
+          .getElementById(`open-verse-${verseNum}`)
+          ?.focus()
+      );
+    }
+  }, []);
+
   const handleMobileNoteAction = useCallback(
     (verseNumber: number) => {
       if (!session) {
@@ -439,6 +453,19 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
     }
   }, []);
 
+  // Move focus into the verse panel when it opens (keyboard/AT users);
+  // Escape closes it. Close returns focus via closeVersePanel.
+  const panelCloseRef = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (!selectedVerse) return;
+    panelCloseRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeVersePanel();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selectedVerse, closeVersePanel]);
+
   // Inline sign-in prompt shown next to the control the guest tried to use.
   const renderSignInPrompt = (
     verseNumber: number,
@@ -467,18 +494,19 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
             setSignInPrompt(null);
           }}
           aria-label="Dismiss sign-in prompt"
-          className="ml-auto rounded p-0.5 text-olive hover:text-crimson focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+          className="ml-auto rounded p-1.5 text-olive hover:text-crimson focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
         >
           ✕
         </button>
       </div>
     ) : null;
 
-  // Fixed height = viewport minus header clearance (pt-20/24), the back
-  // row (3.25/3.75rem), bottom padding (pb-20) and footer (h-16), so the
-  // verse list scrolls internally with no double scrollbar.
+  // Height = viewport minus layout chrome: fixed header (--header-h +
+  // --header-gap), bottom FAB zone (--chrome-bottom) and footer (h-16), so
+  // the verse list scrolls internally with no double scrollbar. Values come
+  // from globals.css so spacing changes can't desync this calc.
   return (
-    <div className="relative flex h-[calc(100dvh-17.25rem)] sm:h-[calc(100dvh-17.75rem)] lg:h-[calc(100dvh-18.75rem)] shrink-0 text-taupe">
+    <div className="relative flex h-[calc(100dvh-var(--header-h)-var(--header-gap)-var(--chrome-bottom)-4rem)] shrink-0 text-taupe">
       <div
         className="absolute inset-0 -z-20 bg-cover bg-center"
         style={{ backgroundImage: "url('/images/parchment-bg.webp')" }}
@@ -492,7 +520,9 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
           ref={scrollContainerRef}
           className="flex-1 min-h-0 overflow-y-auto"
         >
-          <div className="sticky top-0 z-10 bg-parchment/95 p-6 border-b border-olive/20">
+          {/* pt-10 keeps the heading below the floating BackButton chip
+              (which ends ~40px under the header). */}
+          <div className="sticky top-0 z-10 bg-parchment/95 px-6 pb-6 pt-10 border-b border-olive/20">
             <div className="flex items-start justify-between gap-4">
               <h1
                 ref={headingRef}
@@ -523,7 +553,7 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
                 <button
                   onClick={() => setActionError(null)}
                   aria-label="Dismiss error"
-                  className="rounded p-0.5 text-olive hover:text-crimson focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+                  className="rounded p-1.5 text-olive hover:text-crimson focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
                 >
                   ✕
                 </button>
@@ -620,13 +650,22 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
               exit={{ x: "100%" }}
               transition={{ type: "tween", duration: 0.3 }}
               className="hidden sm:flex w-1/2 bg-cream/95 border-l border-gold/30 shadow-xl flex-col self-stretch sticky top-0 overflow-y-auto"
+              role="dialog"
+              aria-label={`${bookName} ${chapterNumber}:${selectedVerse.verse_number} — verse notes`}
             >
               <div className="flex-1 overflow-y-auto">
                 <div className="p-4 flex justify-between items-center border-b border-olive/20 bg-cream sticky top-0 z-10">
                   <h2 className="text-lg sm:text-xl font-semibold">
                     {bookName} {chapterNumber}:{selectedVerse.verse_number}
                   </h2>
-                  <button onClick={() => setSelectedVerse(null)}>✕</button>
+                  <button
+                    ref={panelCloseRef}
+                    onClick={closeVersePanel}
+                    aria-label="Close verse panel"
+                    className="rounded p-1.5 text-olive hover:text-crimson focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+                  >
+                    ✕
+                  </button>
                 </div>
 
                 <div className="p-4 border-b border-olive/20 bg-cream">

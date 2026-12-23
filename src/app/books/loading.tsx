@@ -1,7 +1,7 @@
 export default function BooksLoading() {
   return (
     <div
-      className="relative flex min-h-0 flex-1 flex-col items-center pt-8 pb-16 px-4"
+      className="relative flex min-h-0 flex-1 flex-col items-center pt-10 pb-16 px-4"
       role="status"
       aria-label="Loading Bible books"
     >

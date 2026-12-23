@@ -121,7 +121,7 @@ const LoginPage: React.FC = () => {
   }
 
   return (
-    <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden">
+    <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden pt-14">
       {/* Background */}
       <div
         className="absolute inset-0 -z-20 bg-cover bg-center"

@@ -85,7 +85,7 @@ const NoteCard: React.FC<NoteCardProps> = ({ note, onDelete, deleteLoading }) =>
         <button
           ref={deleteButtonRef}
           onClick={() => setConfirming(true)}
-          className="ml-2 text-crimson font-medium"
+          className="ml-2 rounded px-2 py-1 text-crimson font-medium hover:bg-crimson/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
           disabled={deleteLoading}
           aria-label="Delete note"
         >

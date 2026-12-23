@@ -9,7 +9,7 @@ import { BookOpen, Search, Home, Frown } from "lucide-react";
 
 const NotFoundPage: React.FC = () => {
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center p-4 md:p-8 overflow-hidden text-ink">
+    <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center p-4 md:p-8 pt-14 md:pt-14 overflow-hidden text-ink">
       {/* Background parchment and soft glows (Consistent Theme) */}
       <div
         className="absolute inset-0 -z-20 bg-cover bg-center"
