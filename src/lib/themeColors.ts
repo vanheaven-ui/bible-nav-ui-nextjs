@@ -4,14 +4,16 @@
 // here that are not already used — this file defines tokens, it does not
 // design new ones.
 export const colors = {
-  // Core brand palette
-  olive: "#6b705c",
+  // Direction B ("Modern Lectionary"): warm paper surfaces, slate ink text,
+  // deep green as the single interactive accent. Crimson stays as the oxblood
+  // scripture/error accent; gold stays (Google sign-in brand color).
+  olive: "#2f5d3f",
   crimson: "#a4161a",
   gold: "#d4af37",
-  parchment: "#f9f5e7",
-  taupe: "#495057",
+  parchment: "#faf8f4",
+  taupe: "#57534e",
   wine: "#822121",
-  ink: "#2d2a26",
+  ink: "#1c1917",
 
   // Extended palette (exact existing values, grouped by usage)
   cocoa: "#6b2e2e",

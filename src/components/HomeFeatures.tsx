@@ -21,10 +21,9 @@ const HomeFeatures: React.FC = () => {
       <div className="flex justify-center mb-16">
         <button
           onClick={scrollToContent}
-          className="relative inline-flex items-center gap-3 px-10 py-2 text-lg font-semibold text-white bg-crimson rounded-full shadow-xl hover:bg-wine transition-all duration-300"
+          className="relative inline-flex items-center gap-3 px-10 py-2 text-lg font-semibold text-parchment bg-olive rounded-full shadow-md hover:bg-ink transition-colors duration-300"
         >
           Explore Your Journey
-          <span className="text-2xl">↓</span>
         </button>
       </div>
 
@@ -38,21 +37,17 @@ const HomeFeatures: React.FC = () => {
         </h2>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
-          {getVisibleFeatureCards(isAuthenticated).map((card, index) => (
+          {getVisibleFeatureCards(isAuthenticated).map((card) => (
               <Link
                 key={card.title}
                 href={card.href}
-                className={`group relative p-8 rounded-3xl shadow-xl border border-olive/20
-                  ${card.color} backdrop-blur-sm transition-all duration-500 hover:scale-[1.02] hover:shadow-2xl`}
-                style={{ animationDelay: `${index * 200}ms` }}
+                className={`group relative p-8 rounded-2xl shadow-sm border border-olive/20
+                  ${card.color} transition-all duration-300 hover:border-olive/40 hover:shadow-md`}
               >
                 <div className="relative z-10">
-                  <span className={`text-5xl block`}>{card.icon}</span>
+                  <card.icon size={40} className={card.accent} aria-hidden="true" />
                   <h3 className={`mt-4 text-2xl font-bold ${card.accent}`}>
                     {card.title}
-                    <span className="inline-block ml-2 transition-transform group-hover:translate-x-1">
-                      →
-                    </span>
                   </h3>
                   <p className="mt-2 text-taupe">{card.description}</p>
                 </div>

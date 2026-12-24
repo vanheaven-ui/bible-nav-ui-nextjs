@@ -10,6 +10,10 @@ const config: Config = {
   theme: {
     extend: {
       colors,
+      fontFamily: {
+        // Scripture/editorial serif (next/font var set on <body>).
+        serif: ["var(--font-source-serif)", "Georgia", "serif"],
+      },
       backgroundImage: {
         "gradient-radial": "radial-gradient(var(--tw-gradient-stops))",
         "gradient-conic":

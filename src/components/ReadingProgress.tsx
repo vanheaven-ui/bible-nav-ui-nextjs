@@ -40,7 +40,7 @@ const ReadingProgress: React.FC<ReadingProgressProps> = ({ scrollRef }) => {
       className="pointer-events-none fixed inset-x-0 top-0 z-30 h-1"
     >
       <div
-        className="h-full bg-gold motion-reduce:transition-none"
+        className="h-full bg-olive motion-reduce:transition-none"
         style={{
           width: `${progress * 100}%`,
           transition: "width 150ms linear",

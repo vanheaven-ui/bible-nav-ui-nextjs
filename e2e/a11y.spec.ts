@@ -62,6 +62,49 @@ test.describe("accessibility", () => {
     await expect(toggle).toBeFocused();
   });
 
+  test("reading mode swaps the card grid for a single prose column", async ({
+    page,
+  }) => {
+    await page.goto("/books/Genesis/1");
+    await expect(
+      page.getByRole("heading", { name: "Genesis 1" })
+    ).toBeVisible();
+
+    // Default: verse cards (grid). Toggle to reading mode.
+    await page.getByRole("button", { name: "Reading mode" }).click();
+
+    // Reading rows are buttons named "Open <ref>"; verse text is serif prose.
+    const row = page.getByRole("button", { name: /Open Genesis 1:1/ });
+    await expect(row).toBeVisible();
+    await expect(row).toContainText("Mock verse 1");
+    await expect(
+      page.getByRole("button", { name: "Card view" })
+    ).toBeVisible();
+
+    // And back.
+    await page.getByRole("button", { name: "Card view" }).click();
+    await expect(
+      page.getByRole("button", { name: /Open Genesis 1:1 — verse text and notes/ })
+    ).toBeVisible();
+  });
+
+  test("header hides on scroll down and returns on scroll up", async ({
+    page,
+  }) => {
+    await page.goto("/books");
+    const header = page.locator("header").first();
+    await expect(header).toBeInViewport();
+
+    await page.evaluate(() => window.scrollTo(0, 900));
+    await expect(header).not.toBeInViewport();
+
+    await page.evaluate(() => window.scrollTo(0, 500));
+    await expect(header).toBeInViewport();
+
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(header).toBeInViewport();
+  });
+
   test("skip link is the first tab stop and targets main content", async ({
     page,
   }) => {

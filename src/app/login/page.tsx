@@ -31,13 +31,13 @@ const LoginPage: React.FC = () => {
     setError(null);
 
     if (!email.trim() || !password.trim()) {
-      setError("🙏 Please enter both your email and password to continue.");
+      setError("Please enter both your email and password to continue.");
       return;
     }
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       setError(
-        "📜 That doesn’t look like a valid email address. Please check and try again."
+        "That doesn’t look like a valid email address. Please check and try again."
       );
       return;
     }
@@ -106,7 +106,7 @@ const LoginPage: React.FC = () => {
       await signIn("google", { callbackUrl: "/" });
     } catch {
       setError(
-        "🙏 We couldn’t connect to Google right now. Please try again later."
+        "We couldn’t connect to Google right now. Please try again later."
       );
       setGoogleLoading(false);
     }
@@ -128,10 +128,8 @@ const LoginPage: React.FC = () => {
         style={{ backgroundImage: "url('/images/parchment-bg.webp')" }}
       />
       <div className="absolute inset-0 -z-10 bg-parchment/80" />
-      <div className="absolute left-1/3 top-1/4 h-[30vw] w-[30vw] rounded-full bg-gold/20 blur-[120px] -z-0" />
-      <div className="absolute bottom-1/4 right-1/3 h-[35vw] w-[35vw] rounded-full bg-crimson/20 blur-[150px] -z-0" />
 
-      <div className="relative z-10 flex w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-olive/20 bg-white/80 p-6 shadow-2xl backdrop-blur-xl md:flex-row">
+      <div className="relative z-10 flex w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-olive/20 bg-parchment/90 p-6 shadow-xl md:flex-row">
         {/* Credentials Login */}
         <div className="flex-1 p-6 md:border-r md:border-olive/20">
           <h2 className="mb-6 text-center text-2xl font-extrabold text-olive md:text-left md:text-3xl">
@@ -149,7 +147,7 @@ const LoginPage: React.FC = () => {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="focus:ring-gold sm:text-sm block w-full rounded-xl border border-olive/30 px-4 py-3 text-gray-900 placeholder-gray-400 outline-none transition focus:border-gold focus:ring-2"
+                className="focus:ring-olive sm:text-sm block w-full rounded-xl border border-olive/30 px-4 py-3 text-gray-900 placeholder-gray-400 outline-none transition focus:border-olive focus:ring-2"
                 disabled={loading || googleLoading}
               />
             </div>
@@ -164,7 +162,7 @@ const LoginPage: React.FC = () => {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter your password"
-                className="focus:ring-gold sm:text-sm block w-full rounded-xl border border-olive/30 px-4 py-3 pr-12 text-gray-900 placeholder-gray-400 outline-none transition focus:border-gold focus:ring-2"
+                className="focus:ring-olive sm:text-sm block w-full rounded-xl border border-olive/30 px-4 py-3 pr-12 text-gray-900 placeholder-gray-400 outline-none transition focus:border-olive focus:ring-2"
                 disabled={loading || googleLoading}
               />
               <button
@@ -201,7 +199,7 @@ const LoginPage: React.FC = () => {
             <button
               type="submit"
               disabled={loading || googleLoading}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-crimson px-4 py-3 text-sm font-semibold text-white transition hover:bg-wine focus:outline-none focus:ring-2 focus:ring-gold focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-crimson px-4 py-3 text-sm font-semibold text-white transition hover:bg-wine focus:outline-none focus:ring-2 focus:ring-olive focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loading ? (
                 <>

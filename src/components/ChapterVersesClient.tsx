@@ -22,6 +22,7 @@ import {
   FavoriteVerse,
 } from "@/lib/backendApi";
 import { AnimatePresence, motion } from "framer-motion";
+import { FileText, Heart, X } from "lucide-react";
 import { Descendant, Element } from "slate";
 import { VERSE_HIGHLIGHT_DURATION_MS } from "@/lib/constants";
 import { isSlateContentEmpty } from "@/lib/slateUtils";
@@ -53,6 +54,8 @@ const NO_NOTES: Note[] = [];
 const NO_CONTENT: Descendant[] = [
   { type: "paragraph", children: [{ text: "" }] } as Element,
 ];
+
+const READING_MODE_KEY = "bible-nav-reading-mode";
 
 // Fresh array each call — Slate may hold onto the content it was given.
 const emptyNoteContent = (): Descendant[] => [
@@ -100,6 +103,29 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
     null
   );
   const [highlightVerse, setHighlightVerse] = useState<number | null>(null);
+  // Reading mode: single-column prose list instead of the verse-card grid.
+  // Persisted per-browser; loaded after mount to avoid hydration mismatch.
+  const [readingMode, setReadingMode] = useState(false);
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(READING_MODE_KEY) === "1") {
+        setReadingMode(true);
+      }
+    } catch {
+      // storage unavailable (private mode) — session-only toggle
+    }
+  }, []);
+  const toggleReadingMode = useCallback(() => {
+    setReadingMode((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(READING_MODE_KEY, next ? "1" : "0");
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
   const [signInPrompt, setSignInPrompt] = useState<{
     verse: number;
     action: "favorite" | "note" | "ai";
@@ -477,7 +503,7 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
       <div
         role="alert"
         onClick={(e) => e.stopPropagation()}
-        className="mt-2 flex items-center gap-2 rounded-lg border border-gold/50 bg-cream px-2 py-1.5"
+        className="mt-2 flex items-center gap-2 rounded-lg border border-olive/40 bg-parchment px-2 py-1.5"
       >
         <span className="text-xs text-taupe">
           {action === "ai" ? "Sign in to use AI study tools" : "Sign in to save"}
@@ -496,7 +522,7 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
           aria-label="Dismiss sign-in prompt"
           className="ml-auto rounded p-1.5 text-olive hover:text-crimson focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
         >
-          ✕
+          <X size={14} aria-hidden="true" />
         </button>
       </div>
     ) : null;
@@ -527,25 +553,35 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
               <h1
                 ref={headingRef}
                 tabIndex={-1}
-                className="text-3xl sm:text-4xl font-extrabold text-olive focus:outline-none"
+                className="font-serif text-3xl sm:text-4xl font-extrabold text-olive focus:outline-none"
               >
                 {bookName} {chapterNumber}
               </h1>
-              {session && (
+              <div className="mt-1 flex shrink-0 items-center gap-2">
                 <button
                   type="button"
-                  onClick={() =>
-                    requestAction({
-                      action: "summarize_notes",
-                      book: bookName,
-                      chapter: chapterNumber,
-                    })
-                  }
-                  className="mt-1 shrink-0 rounded-full border border-olive/30 bg-white/70 px-3 py-1.5 text-xs font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+                  onClick={toggleReadingMode}
+                  aria-pressed={readingMode}
+                  className="rounded-full border border-olive/30 bg-parchment/70 px-3 py-1.5 text-xs font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
                 >
-                  Summarize my notes
+                  {readingMode ? "Card view" : "Reading mode"}
                 </button>
-              )}
+                {session && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      requestAction({
+                        action: "summarize_notes",
+                        book: bookName,
+                        chapter: chapterNumber,
+                      })
+                    }
+                    className="rounded-full border border-olive/30 bg-parchment/70 px-3 py-1.5 text-xs font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+                  >
+                    Summarize my notes
+                  </button>
+                )}
+              </div>
             </div>
             {actionError && (
               <div className="mt-2 flex items-center gap-2 text-sm" role="alert">
@@ -555,7 +591,7 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
                   aria-label="Dismiss error"
                   className="rounded p-1.5 text-olive hover:text-crimson focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
                 >
-                  ✕
+                  <X size={14} aria-hidden="true" />
                 </button>
               </div>
             )}
@@ -579,6 +615,50 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
             </div>
             {verses.length === 0 ? (
               <p className="text-crimson">No verses found for this chapter.</p>
+            ) : readingMode ? (
+              /* Reading mode: one continuous prose column — verse number as
+                 marginalia, serif text, favorite/note markers inline. */
+              <div className="mx-auto max-w-2xl divide-y divide-olive/10">
+                {verses.map((verse) => {
+                  const isFav = favoriteVerseNumbers.has(verse.verse_number);
+                  const noteCount =
+                    notesByVerse.get(verse.verse_number)?.length ?? 0;
+                  return (
+                    <button
+                      key={verse.verse_number}
+                      type="button"
+                      onClick={() => openVersePanel(verse)}
+                      aria-label={`Open ${bookName} ${chapterNumber}:${verse.verse_number}${
+                        isFav ? " — favorite" : ""
+                      }${noteCount > 0 ? " — has notes" : ""}`}
+                      className="group flex w-full items-baseline gap-4 rounded-lg px-2 py-4 text-left hover:bg-parchment/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+                    >
+                      <sup className="w-8 shrink-0 text-right font-serif font-bold text-crimson">
+                        {verse.verse_number}
+                      </sup>
+                      <span className="font-serif text-lg leading-8 text-ink">
+                        {verse.text}
+                      </span>
+                      <span className="ml-auto flex shrink-0 items-center gap-1.5 self-center">
+                        {isFav && (
+                          <Heart
+                            size={14}
+                            className="text-crimson"
+                            aria-hidden="true"
+                          />
+                        )}
+                        {noteCount > 0 && (
+                          <FileText
+                            size={14}
+                            className="text-olive"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             ) : (
               <div
                 className={`grid gap-4 auto-rows-max transition-all duration-500 ${
@@ -649,12 +729,12 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
               animate={{ x: 0 }}
               exit={{ x: "100%" }}
               transition={{ type: "tween", duration: 0.3 }}
-              className="hidden sm:flex w-1/2 bg-cream/95 border-l border-gold/30 shadow-xl flex-col self-stretch sticky top-0 overflow-y-auto"
+              className="hidden sm:flex w-1/2 bg-parchment/95 border-l border-olive/20 shadow-xl flex-col self-stretch sticky top-0 overflow-y-auto"
               role="dialog"
               aria-label={`${bookName} ${chapterNumber}:${selectedVerse.verse_number} — verse notes`}
             >
               <div className="flex-1 overflow-y-auto">
-                <div className="p-4 flex justify-between items-center border-b border-olive/20 bg-cream sticky top-0 z-10">
+                <div className="p-4 flex justify-between items-center border-b border-olive/20 bg-parchment sticky top-0 z-10">
                   <h2 className="text-lg sm:text-xl font-semibold">
                     {bookName} {chapterNumber}:{selectedVerse.verse_number}
                   </h2>
@@ -664,12 +744,14 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
                     aria-label="Close verse panel"
                     className="rounded p-1.5 text-olive hover:text-crimson focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
                   >
-                    ✕
+                  <X size={14} aria-hidden="true" />
                   </button>
                 </div>
 
-                <div className="p-4 border-b border-olive/20 bg-cream">
-                  <p className="text-taupe">{selectedVerse.text}</p>
+                <div className="p-4 border-b border-olive/20 bg-parchment">
+                  <p className="font-serif text-lg leading-8 text-ink">
+                    {selectedVerse.text}
+                  </p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <button
                       type="button"
@@ -677,7 +759,7 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
                         handleVerseAiAction(selectedVerse, "explain_verse")
                       }
                       aria-label={`Explain ${bookName} ${chapterNumber}:${selectedVerse.verse_number} with AI`}
-                      className="rounded-full border border-olive/30 bg-white/70 px-3 py-1 text-xs font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+                      className="rounded-full border border-olive/30 bg-parchment/70 px-3 py-1 text-xs font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
                     >
                       Explain {bookName} {chapterNumber}:
                       {selectedVerse.verse_number}
@@ -688,7 +770,7 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
                         handleVerseAiAction(selectedVerse, "cross_references")
                       }
                       aria-label={`Find cross-references for ${bookName} ${chapterNumber}:${selectedVerse.verse_number}`}
-                      className="rounded-full border border-olive/30 bg-white/70 px-3 py-1 text-xs font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+                      className="rounded-full border border-olive/30 bg-parchment/70 px-3 py-1 text-xs font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
                     >
                       Cross-references
                     </button>

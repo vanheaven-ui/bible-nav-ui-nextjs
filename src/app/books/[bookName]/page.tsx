@@ -55,7 +55,7 @@ const BookChaptersPage = async ({ params }: Props) => {
       <div className="relative z-10 flex-1 flex flex-col items-center pt-10 pb-12 px-4 sm:px-6 lg:px-8 w-full">
         <div className="max-w-6xl w-full p-6 sm:p-10 rounded-xl shadow-xl space-y-12 bg-parchment/50 backdrop-blur-md border border-olive/30">
           {/* Main Book Heading */}
-          <h1 className="text-4xl sm:text-5xl font-extrabold text-center text-olive mb-6 relative after:absolute after:top-full after:w-24 after:h-1 after:bg-gold after:left-1/2 after:-translate-x-1/2 after:mt-2">
+          <h1 className="text-4xl sm:text-5xl font-extrabold text-center text-olive mb-6 relative after:absolute after:top-full after:w-24 after:h-1 after:bg-olive after:left-1/2 after:-translate-x-1/2 after:mt-2">
             {book}
           </h1>
 
@@ -71,10 +71,9 @@ const BookChaptersPage = async ({ params }: Props) => {
                 <Link
                   key={chapterNum}
                   href={chapterLink(chapterNum)}
-                  className="flex-shrink-0 relative flex flex-col items-center justify-center px-4 py-3 rounded-3xl shadow-lg border border-olive/20 backdrop-blur-sm bg-parchment/60 text-taupe font-semibold text-lg transition-all duration-300 transform hover:scale-105 hover:shadow-2xl break-words min-w-[80px]"
+                  className="flex flex-col items-center justify-center px-4 py-3 rounded-2xl shadow-sm border border-olive/15 bg-parchment/80 text-taupe font-semibold text-lg transition-all duration-300 hover:border-olive/40 hover:shadow-md break-words min-w-[80px]"
                 >
-                  <span className="absolute -inset-1 bg-gradient-to-r from-gold/20 via-crimson/15 to-olive/20 rounded-3xl blur-2xl opacity-30 z-0"></span>
-                  <span className="relative z-10 text-xl font-bold text-crimson">
+                  <span className="text-xl font-bold text-ink">
                     {chapterNum}
                   </span>
                   {verseCountLabel(chapterNum)}
@@ -88,10 +87,9 @@ const BookChaptersPage = async ({ params }: Props) => {
                 <Link
                   key={chapterNum}
                   href={chapterLink(chapterNum)}
-                  className="relative flex flex-col items-center justify-center px-4 py-3 sm:px-5 sm:py-4 rounded-3xl shadow-lg border border-olive/20 backdrop-blur-sm bg-parchment/60 text-taupe font-semibold text-lg transition-all duration-300 transform hover:scale-105 hover:shadow-2xl break-words"
+                  className="flex flex-col items-center justify-center px-4 py-3 sm:px-5 sm:py-4 rounded-2xl shadow-sm border border-olive/15 bg-parchment/80 text-taupe font-semibold text-lg transition-all duration-300 hover:border-olive/40 hover:shadow-md break-words"
                 >
-                  <span className="absolute -inset-1 bg-gradient-to-r from-gold/20 via-crimson/15 to-olive/20 rounded-3xl blur-2xl opacity-30 z-0"></span>
-                  <span className="relative z-10 text-xl sm:text-2xl font-bold text-crimson">
+                  <span className="text-xl sm:text-2xl font-bold text-ink">
                     {chapterNum}
                   </span>
                   {verseCountLabel(chapterNum)}

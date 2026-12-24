@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { getFavoriteVerses, deleteFavoriteVerse } from "@/lib/backendApi";
 import Link from "next/link";
-import { XCircle, Loader2 } from "lucide-react";
+import { X, XCircle, Loader2 } from "lucide-react";
 import PageBackground from "@/components/PageBackground";
 
 interface FavoriteVerse {
@@ -139,7 +139,7 @@ const FavoritesPage: React.FC = () => {
           tabIndex={-1}
           aria-label="Favorite verses"
           className="relative w-full p-8 sm:p-10 rounded-3xl shadow-2xl space-y-8
-                            bg-gradient-to-br from-parchment/50 to-parchment/30 backdrop-blur-md border border-olive/20
+                            bg-parchment/60 backdrop-blur-sm border border-olive/20
                             max-h-[80vh] overflow-y-auto custom-scrollbar focus:outline-none"
         >
           {status === "loading" || (loading && !isGuest) ? (
@@ -147,7 +147,7 @@ const FavoritesPage: React.FC = () => {
               className="flex flex-col items-center justify-center p-12"
               role="status"
             >
-              <Loader2 size={48} className="animate-spin text-gold" />
+              <Loader2 size={48} className="animate-spin text-olive" />
               <p className="mt-4 text-center text-taupe text-lg font-semibold">
                 Loading your cherished verses...
               </p>
@@ -194,9 +194,9 @@ const FavoritesPage: React.FC = () => {
               <div className="flex flex-wrap items-center justify-center gap-4 mt-4">
                 <Link
                   href="/books/Genesis/1"
-                  className="px-8 py-4 bg-crimson text-white font-semibold rounded-full shadow-lg hover:bg-wine transition-all transform hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+                  className="px-8 py-4 bg-olive text-parchment font-semibold rounded-full shadow-sm hover:bg-ink transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-olive"
                 >
-                  Open Genesis 1 📖
+                  Open Genesis 1
                 </Link>
                 <Link
                   href="/books"
@@ -219,7 +219,7 @@ const FavoritesPage: React.FC = () => {
                     aria-label="Dismiss error"
                     className="rounded p-1.5 font-bold hover:text-wine focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
                   >
-                    ✕
+                    <X size={16} aria-hidden="true" />
                   </button>
                 </div>
               )}
@@ -227,13 +227,9 @@ const FavoritesPage: React.FC = () => {
                 <div
                   key={verse.id}
                   className="relative p-6 bg-parchment/80 rounded-2xl shadow-lg border border-olive/20 flex flex-col justify-between 
-                             transition-all duration-300 cursor-pointer group hover:shadow-xl hover:border-gold hover:bg-parchment hover:scale-[1.02]"
+                             transition-colors duration-300 cursor-pointer group hover:border-olive/40 hover:bg-parchment"
                   onClick={() => handleVerseClick(verse)}
                 >
-                  <div
-                    className="absolute inset-0 rounded-2xl border-4 border-dashed border-transparent 
-                                  group-hover:border-gold/70 transition-all duration-500 ease-out pointer-events-none"
-                  />
                   <div>
                     <Link
                       href={verseHref(verse)}
@@ -244,7 +240,7 @@ const FavoritesPage: React.FC = () => {
                     <p className="mt-2 text-taupe italic leading-relaxed">
                       &quot;{verse.verseText}&quot;
                     </p>
-                    <p className="mt-4 text-gold text-sm font-semibold">
+                    <p className="mt-4 text-olive text-sm font-semibold">
                       <span className="mr-2">Saved:</span>
                       {verse.createdAt.toLocaleDateString("en-US", dateOptions)}
                     </p>

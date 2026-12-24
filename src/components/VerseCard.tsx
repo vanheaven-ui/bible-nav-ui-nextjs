@@ -3,7 +3,7 @@
 import React, { useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { Copy, Heart, Share2, FileText } from "lucide-react";
+import { Copy, Heart, Share2, FileText, X } from "lucide-react";
 import { motion } from "framer-motion";
 import type { Descendant } from "slate";
 import type { Verse } from "@/lib/bibleApi";
@@ -70,7 +70,7 @@ function SignInPrompt({
     <div
       role="alert"
       onClick={(e) => e.stopPropagation()}
-      className="relative z-10 mt-2 flex items-center gap-2 rounded-lg border border-gold/50 bg-cream px-2 py-1.5"
+      className="relative z-10 mt-2 flex items-center gap-2 rounded-lg border border-olive/40 bg-parchment px-2 py-1.5"
     >
       <span className="text-xs text-taupe">{message}</span>
       <Link
@@ -87,7 +87,7 @@ function SignInPrompt({
         aria-label="Dismiss sign-in prompt"
         className="ml-auto rounded p-1.5 text-olive hover:text-crimson focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
       >
-        ✕
+        <X size={14} aria-hidden="true" />
       </button>
     </div>
   );
@@ -181,7 +181,7 @@ const VerseCard = React.memo(function VerseCard({
       id={`verse-${verse.verse_number}`}
       className={`relative flex flex-col p-4 rounded-xl cursor-pointer shadow border border-olive/30 bg-parchment/60 transition-all duration-300 ${
         isHighlighted ? "bg-petal/70 border-crimson ring-2 ring-crimson/50" : ""
-      } ${isFav || verseNotes.length > 0 ? "border-gold shadow-lg" : ""}`}
+      } ${isFav || verseNotes.length > 0 ? "border-olive/60 shadow-md" : ""}`}
     >
       {/* Stretched button: the whole card opens the verse panel for pointer
           users; this gives keyboard/AT users an equivalent, focusable action.
@@ -230,7 +230,7 @@ const VerseCard = React.memo(function VerseCard({
             <div title={`${verseNotes.length} Note(s)`}>
               <FileText
                 size={16}
-                className="text-gold flex-shrink-0"
+                className="text-olive flex-shrink-0"
                 aria-label={`${verseNotes.length} Note(s)`}
               />
             </div>
@@ -273,7 +273,7 @@ const VerseCard = React.memo(function VerseCard({
 
       {showFavoriteSignIn && <SignInPrompt onDismiss={onDismissSignIn} />}
 
-      <p>{verse.text}</p>
+      <p className="font-serif text-lg leading-8 text-ink">{verse.text}</p>
 
       {/* Inline Note Previews */}
       {verseNotes.length > 0 && (
@@ -360,7 +360,7 @@ const VerseCard = React.memo(function VerseCard({
               onVerseAiAction(verse, "explain_verse");
             }}
             aria-label={`Explain verse — ${bookName} ${chapterNumber}:${verse.verse_number}`}
-            className="min-h-[44px] flex-1 basis-36 rounded-lg border border-olive/30 bg-white/70 px-3 py-2 text-sm font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+            className="min-h-[44px] flex-1 basis-36 rounded-lg border border-olive/30 bg-parchment/70 px-3 py-2 text-sm font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
           >
             Explain verse
           </button>
@@ -371,7 +371,7 @@ const VerseCard = React.memo(function VerseCard({
               onVerseAiAction(verse, "cross_references");
             }}
             aria-label={`Cross-references for ${bookName} ${chapterNumber}:${verse.verse_number}`}
-            className="min-h-[44px] flex-1 basis-36 rounded-lg border border-olive/30 bg-white/70 px-3 py-2 text-sm font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+            className="min-h-[44px] flex-1 basis-36 rounded-lg border border-olive/30 bg-parchment/70 px-3 py-2 text-sm font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
           >
             Cross-references
           </button>

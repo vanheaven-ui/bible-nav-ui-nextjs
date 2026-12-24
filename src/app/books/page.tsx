@@ -18,13 +18,12 @@ const renderBookPills = (bookList: SuperSearchBibleBook[]) => (
             flex-shrink-0 relative flex flex-col items-center justify-center
             px-4 py-3 min-h-[80px] max-h-[100px] min-w-[100px]
             rounded-3xl font-semibold text-center transition-all duration-500
-            bg-parchment/70 text-taupe border border-transparent
-            shadow-inner hover:shadow-2xl hover:scale-105 overflow-hidden
+            bg-parchment/80 text-taupe border border-olive/15
+            shadow-sm hover:border-olive/40 hover:shadow-md transition-all duration-300
           "
           title={book.name}
         >
-          <span className="absolute inset-0 z-0 rounded-3xl bg-gradient-to-r from-gold/30 via-crimson/15 to-olive/20 blur-xl opacity-50"></span>
-          <span className="relative z-10 text-lg font-bold text-crimson break-words w-full text-center">
+          <span className="relative z-10 text-lg font-bold text-ink break-words w-full text-center">
             {book.name}
           </span>
           <span className="relative z-10 text-xs text-olive mt-1 text-center">
@@ -44,13 +43,12 @@ const renderBookPills = (bookList: SuperSearchBibleBook[]) => (
             relative inline-flex flex-col items-center justify-center
             px-5 sm:px-6 py-3 sm:py-4 min-h-[80px] max-h-[100px] max-w-[160px]
             rounded-3xl font-semibold text-center transition-all duration-500
-            bg-parchment/70 text-taupe border border-transparent
-            shadow-inner hover:shadow-2xl hover:scale-105 overflow-hidden
+            bg-parchment/80 text-taupe border border-olive/15
+            shadow-sm hover:border-olive/40 hover:shadow-md transition-all duration-300
           "
           title={book.name}
         >
-          <span className="absolute inset-0 z-0 rounded-3xl bg-gradient-to-r from-gold/30 via-crimson/15 to-olive/20 blur-xl opacity-50"></span>
-          <span className="relative z-10 text-lg sm:text-xl font-bold text-crimson break-words w-full text-center">
+          <span className="relative z-10 text-lg sm:text-xl font-bold text-ink break-words w-full text-center">
             {book.name}
           </span>
           <span className="relative z-10 text-sm sm:text-base text-olive mt-1">
@@ -74,7 +72,7 @@ const BooksPage = async () => {
         className="absolute inset-0 -z-20 bg-cover bg-center"
         style={{ backgroundImage: "url('/images/parchment-bg.webp')" }}
       />
-      <div className="absolute inset-0 -z-10 bg-gradient-to-b from-parchment/90 to-parchment/70"></div>
+      <div className="absolute inset-0 -z-10 bg-parchment/80"></div>
 
       <div className="relative z-10 flex-1 flex flex-col items-center pt-10 pb-16 px-4 sm:px-6 lg:px-8 w-full">
         <div className="max-w-7xl w-full p-8 sm:p-12 rounded-xl shadow-xl space-y-12 bg-parchment/50 backdrop-blur-md border border-olive/30">
@@ -90,7 +88,7 @@ const BooksPage = async () => {
             <>
               {/* Old Testament Section */}
               <div className="space-y-6">
-                <h2 className="text-3xl sm:text-4xl font-bold text-center text-olive relative after:absolute after:top-full after:w-24 after:h-1 after:bg-gold after:left-1/2 after:-translate-x-1/2 after:mt-2">
+                <h2 className="text-3xl sm:text-4xl font-bold text-center text-olive relative after:absolute after:top-full after:w-24 after:h-1 after:bg-olive after:left-1/2 after:-translate-x-1/2 after:mt-2">
                   Old Testament
                 </h2>
                 {renderBookPills(oldTestamentBooks)}
@@ -98,7 +96,7 @@ const BooksPage = async () => {
 
               {/* New Testament Section */}
               <div className="space-y-6 mt-12">
-                <h2 className="text-3xl sm:text-4xl font-bold text-center text-olive relative after:absolute after:top-full after:w-24 after:h-1 after:bg-gold after:left-1/2 after:-translate-x-1/2 after:mt-2">
+                <h2 className="text-3xl sm:text-4xl font-bold text-center text-olive relative after:absolute after:top-full after:w-24 after:h-1 after:bg-olive after:left-1/2 after:-translate-x-1/2 after:mt-2">
                   New Testament
                 </h2>
                 {renderBookPills(newTestamentBooks)}

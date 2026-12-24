@@ -16,17 +16,15 @@ const NotFoundPage: React.FC = () => {
         style={{ backgroundImage: "url('/images/parchment-bg.webp')" }}
       />
       <div className="absolute inset-0 -z-10 bg-parchment/85" />
-      <div className="absolute top-1/4 left-1/4 w-[35vw] h-[35vw] rounded-full bg-gold/20 blur-[150px] -z-0"></div>
-      <div className="absolute bottom-1/4 right-1/4 w-[40vw] h-[40vw] rounded-full bg-crimson/15 blur-[180px] -z-0"></div>
 
       {/* Main Content Card with Animation */}
       <motion.div
         initial={{ opacity: 0, scale: 0.8, y: -20 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ type: "spring", stiffness: 100, damping: 10 }}
-        className="relative z-10 p-10 sm:p-16 max-w-2xl w-full text-center 
-                   bg-white/80 backdrop-blur-md rounded-3xl shadow-3xl 
-                   border-4 border-double border-gold/70"
+        className="relative z-10 p-10 sm:p-16 max-w-2xl w-full text-center
+                   bg-parchment/90 backdrop-blur-sm rounded-2xl shadow-xl
+                   border border-olive/30"
       >
         {/* Title/Error Code */}
         <motion.h1
@@ -52,9 +50,9 @@ const NotFoundPage: React.FC = () => {
           {/* Action 1: Go Home */}
           <Link
             href="/"
-            className="flex flex-col items-center p-4 rounded-xl border border-olive/20 bg-parchment hover:bg-gold/20 transition-all shadow-md hover:shadow-lg group"
+            className="flex flex-col items-center p-4 rounded-xl border border-olive/20 bg-parchment hover:bg-olive/5 transition-colors shadow-sm hover:shadow-md group"
           >
-            <Home className="w-8 h-8 text-olive group-hover:text-gold" />
+            <Home className="w-8 h-8 text-olive" />
             <span className="mt-2 text-sm font-semibold text-olive">
               Go to Homepage
             </span>
@@ -63,9 +61,9 @@ const NotFoundPage: React.FC = () => {
           {/* Action 2: Start a Search */}
           <Link
             href="/search"
-            className="flex flex-col items-center p-4 rounded-xl border border-olive/20 bg-parchment hover:bg-crimson/20 transition-all shadow-md hover:shadow-lg group"
+            className="flex flex-col items-center p-4 rounded-xl border border-olive/20 bg-parchment hover:bg-olive/5 transition-colors shadow-sm hover:shadow-md group"
           >
-            <Search className="w-8 h-8 text-olive group-hover:text-crimson" />
+            <Search className="w-8 h-8 text-olive" />
             <span className="mt-2 text-sm font-semibold text-olive">
               Start a New Search
             </span>
@@ -74,9 +72,9 @@ const NotFoundPage: React.FC = () => {
           {/* Action 3: Explore Books */}
           <Link
             href="/books"
-            className="flex flex-col items-center p-4 rounded-xl border border-olive/20 bg-parchment hover:bg-olive/20 transition-all shadow-md hover:shadow-lg group"
+            className="flex flex-col items-center p-4 rounded-xl border border-olive/20 bg-parchment hover:bg-olive/5 transition-colors shadow-sm hover:shadow-md group"
           >
-            <BookOpen className="w-8 h-8 text-olive group-hover:text-olive" />
+            <BookOpen className="w-8 h-8 text-olive" />
             <span className="mt-2 text-sm font-semibold text-olive">
               Explore Bible Books
             </span>

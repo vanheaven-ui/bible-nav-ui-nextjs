@@ -47,7 +47,7 @@ const NoteCard: React.FC<NoteCardProps> = ({ note, onDelete, deleteLoading }) =>
   };
 
   return (
-    <div className="p-3 border rounded-lg bg-white shadow-sm flex justify-between items-start">
+    <div className="p-3 border rounded-lg bg-parchment shadow-sm flex justify-between items-start">
       <div>
         <p>{getPlainText(JSON.parse(note.content) as Descendant[])}</p>
         <div className="text-xs text-gray-500 mt-1">

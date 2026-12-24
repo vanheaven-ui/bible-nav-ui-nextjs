@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Montserrat } from "next/font/google";
+import { Montserrat, Source_Serif_4 } from "next/font/google";
 import "./globals.css";
 import Navbar from "../components/Navbar";
 import Footer from "@/components/Footer";
@@ -11,6 +11,13 @@ import { siteUrl } from "@/lib/siteUrl";
 const montserrat = Montserrat({
   subsets: ["latin"],
   variable: "--font-montserrat",
+});
+
+// Scripture face: Source Serif 4 for verse text and editorial headings.
+// UI chrome stays on Montserrat.
+const sourceSerif = Source_Serif_4({
+  subsets: ["latin"],
+  variable: "--font-source-serif",
 });
 
 export const metadata: Metadata = {
@@ -55,7 +62,9 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className={`${montserrat.variable} ${montserrat.className} min-h-screen relative`}>
+      <body
+        className={`${montserrat.variable} ${montserrat.className} ${sourceSerif.variable} min-h-screen relative`}
+      >
         {/* parchment-bg.webp is the shared page background (PageBackground and
             several pages set it as a CSS background); preloading surfaces it to
             the preload scanner instead of waiting for CSS discovery. React
@@ -90,7 +99,7 @@ export default function RootLayout({
             <div
               id="main-content"
               tabIndex={-1}
-              className="relative flex-1 flex flex-col pt-[calc(var(--header-h)+var(--header-gap))] pb-[var(--chrome-bottom)] bg-white bg-opacity-20 backdrop-blur-sm"
+              className="relative flex-1 flex flex-col pt-[calc(var(--header-h)+var(--header-gap))] pb-[var(--chrome-bottom)] bg-parchment/20 backdrop-blur-sm"
             >
               <BackButton />
               {children}

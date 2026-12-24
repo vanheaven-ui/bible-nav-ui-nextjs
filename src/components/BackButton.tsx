@@ -24,10 +24,9 @@ export default function BackButton() {
         onClick={() => router.back()}
         className="
           flex h-9 items-center gap-1.5 px-3
-          bg-gradient-to-r from-gold/40 via-crimson/30 to-olive/30
-          text-ink text-sm font-semibold rounded-full shadow-lg
-          backdrop-blur-md hover:shadow-xl transition-shadow duration-300
-          border border-gold/40
+          bg-parchment/90 text-olive text-sm font-semibold rounded-full shadow-sm
+          backdrop-blur-sm hover:bg-parchment transition-colors duration-200
+          border border-olive/30 hover:border-olive/60
         "
         title="Go Back"
       >

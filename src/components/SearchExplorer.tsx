@@ -208,7 +208,7 @@ const SearchExplorer: React.FC<SearchExplorerProps> = ({
           >
             <h1 className="text-4xl sm:text-6xl font-extrabold text-olive drop-shadow-md inline-flex items-center">
               The Scripture Compass
-              <Compass className="w-10 h-10 ml-4 text-gold" />
+              <Compass className="w-10 h-10 ml-4 text-olive" />
             </h1>
             <p className="mt-2 text-xl italic text-crimson">
               Navigate the text, verse by verse.
@@ -220,7 +220,7 @@ const SearchExplorer: React.FC<SearchExplorerProps> = ({
         <motion.div
           layout
           transition={{ type: "spring", stiffness: 700, damping: 40 }}
-          className="sticky top-4 z-20 p-3 bg-white/95 backdrop-blur-xl rounded-[3rem] shadow-2xl border border-olive/10 max-w-3xl mx-auto"
+          className="sticky top-4 z-20 p-3 bg-parchment/95 backdrop-blur-sm rounded-2xl shadow-lg border border-olive/10 max-w-3xl mx-auto"
         >
           <div className="flex w-full relative">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-crimson" />
@@ -267,7 +267,7 @@ const SearchExplorer: React.FC<SearchExplorerProps> = ({
                     <li key={recent}>
                       <button
                         onClick={() => setQuery(recent)}
-                        className="rounded-full border border-olive/30 bg-white/70 px-4 py-1.5 text-sm text-ink hover:border-gold hover:bg-cream focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+                        className="rounded-full border border-olive/30 bg-parchment/70 px-4 py-1.5 text-sm text-ink hover:border-olive hover:bg-parchment focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
                       >
                         {recent}
                       </button>
@@ -301,7 +301,7 @@ const SearchExplorer: React.FC<SearchExplorerProps> = ({
           <div className="mt-8 max-w-3xl mx-auto">
             <Link
               href={goToHref}
-              className="flex items-center justify-between rounded-2xl border-2 border-gold bg-cream/90 px-6 py-4 shadow-lg hover:bg-cream hover:shadow-xl transition-all focus:outline-none focus-visible:ring-4 focus-visible:ring-crimson/40"
+              className="flex items-center justify-between rounded-2xl border-2 border-olive bg-parchment/90 px-6 py-4 shadow-lg hover:bg-parchment hover:shadow-xl transition-all focus:outline-none focus-visible:ring-4 focus-visible:ring-crimson/40"
             >
               <span className="text-olive font-semibold">
                 Go to <span className="text-crimson">{goToLabel}</span>
@@ -347,7 +347,7 @@ const SearchExplorer: React.FC<SearchExplorerProps> = ({
             {!loading && !error && empty && (
               <p
                 role="status"
-                className="text-olive text-center mt-8 text-lg p-4 bg-white/60 rounded-xl border border-olive/20 max-w-lg mx-auto"
+                className="text-olive text-center mt-8 text-lg p-4 bg-parchment/60 rounded-xl border border-olive/20 max-w-lg mx-auto"
               >
                 {EMPTY_HINT}
               </p>
@@ -381,15 +381,15 @@ const SearchExplorer: React.FC<SearchExplorerProps> = ({
                       onClick={handleResultClick}
                       className={`${getCardHeight(
                         r.text.length
-                      )} group p-5 rounded-xl shadow-lg border border-olive/10 bg-white/70 backdrop-blur-sm
-                      hover:shadow-2xl hover:border-gold transition-all duration-300
+                      )} group p-5 rounded-xl shadow-lg border border-olive/10 bg-parchment/70 backdrop-blur-sm
+                      hover:shadow-2xl hover:border-olive transition-all duration-300
                       transform hover:scale-[1.03] flex flex-col justify-between
                       focus:outline-none focus-visible:ring-4 focus-visible:ring-crimson/40`}
                     >
                       <p className="font-serif text-base italic leading-snug text-ink overflow-hidden">
                         {r.text}
                       </p>
-                      <div className="mt-4 pt-2 border-t border-gold/50 flex justify-between items-center">
+                      <div className="mt-4 pt-2 border-t border-olive/40 flex justify-between items-center">
                         <span className="text-xs font-sans text-crimson font-bold">
                           {r.book} {r.chapter}:{r.verse}
                         </span>
@@ -416,7 +416,7 @@ const SearchExplorer: React.FC<SearchExplorerProps> = ({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 40 }}
             transition={{ duration: 0.3 }}
-            className="fixed bottom-40 right-8 z-50 p-4 rounded-full bg-crimson text-white shadow-xl hover:bg-gold hover:text-ink transition-all duration-300"
+            className="fixed bottom-40 right-8 z-50 p-4 rounded-full bg-crimson text-white shadow-xl hover:bg-olive hover:text-parchment transition-all duration-300"
             aria-label="Scroll to top"
           >
             <ArrowUp className="w-6 h-6" />

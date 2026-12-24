@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useCallback } from "react";
+import { RefreshCw } from "lucide-react";
 import useVerse from "@/hooks/useVerse";
 import type { VerseDetails } from "@/lib/bibleApi";
 
@@ -32,12 +33,8 @@ const VerseOfDayCard: React.FC<VerseOfDayCardProps> = ({ initialVerse }) => {
   }, [loading, isFlickering, refreshVerse]);
 
   return (
-    <section className="relative bg-gradient-to-br from-olive/20 to-gold/10 backdrop-blur-xl p-8 sm:p-10 rounded-3xl shadow-2xl border border-olive/20">
-      <span className="absolute top-4 left-6 text-6xl opacity-10 select-none">
-        ❝
-      </span>
-      <h2 className="text-2xl sm:text-3xl font-bold mb-6 flex items-center gap-2 text-crimson">
-        <span className="text-gold">🕯️</span>
+    <section className="relative bg-parchment/90 backdrop-blur-sm p-8 sm:p-10 rounded-2xl shadow-md border border-olive/20">
+      <h2 className="text-2xl sm:text-3xl font-bold mb-6 flex items-center gap-2 text-olive">
         Verse of the Day
       </h2>
       <div className="font-serif text-lg md:text-xl italic text-ink leading-relaxed min-h-[8rem] text-center">
@@ -65,20 +62,22 @@ const VerseOfDayCard: React.FC<VerseOfDayCardProps> = ({ initialVerse }) => {
           onClick={handleRefreshVerse}
           disabled={loading || isFlickering}
           className={`
-            absolute bottom-4 right-4 p-3 rounded-full shadow-lg transition-all duration-300
+            absolute bottom-4 right-4 p-3 rounded-full shadow-md transition-colors duration-200
             font-bold text-sm flex items-center gap-2
             ${
               loading || isFlickering
-                ? "bg-crimson/50 cursor-not-allowed"
-                : "bg-gold text-ink hover:bg-crimson hover:text-white"
+                ? "bg-olive/40 cursor-not-allowed"
+                : "bg-olive text-parchment hover:bg-ink"
             }
             ${isFlickering ? "animate-flicker-pulse" : ""}
           `}
           title="Request a new verse"
         >
-          <span className={`text-xl ${isFlickering ? "animate-spin-slow" : ""}`}>
-            🕯️
-          </span>
+          <RefreshCw
+            size={18}
+            className={isFlickering ? "animate-spin-slow" : ""}
+            aria-hidden="true"
+          />
           {error ? "Retry Guidance" : "Find Verse"}
         </button>
       )}
