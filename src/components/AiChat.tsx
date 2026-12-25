@@ -298,14 +298,8 @@ const AiChat: React.FC = () => {
       ></div>
       <div className="absolute inset-0 -z-10 bg-parchment/90"></div>
 
-      {/* Sacred Glow */}
-      <div className="absolute inset-0 -z-0">
-        <div className="absolute top-1/4 left-1/4 w-[35vw] h-[35vw] rounded-full bg-gold/25 blur-[150px]" />
-        <div className="absolute bottom-1/3 right-1/4 w-[25vw] h-[25vw] rounded-full bg-crimson/25 blur-[120px]" />
-      </div>
-
       {/* Container */}
-      <div className="relative z-10 w-full max-w-3xl mx-auto bg-gradient-to-br from-linen to-parchment/80 backdrop-blur-xl rounded-3xl shadow-2xl border border-olive/20 overflow-hidden overflow-x-hidden">
+      <div className="relative z-10 w-full max-w-3xl mx-auto bg-parchment/95 backdrop-blur-sm rounded-2xl shadow-xl border border-olive/20 overflow-hidden overflow-x-hidden">
         {/* Header */}
         <h2 id="ai-chat-title" className="sr-only">
           Sacred AI Chat
@@ -317,31 +311,16 @@ const AiChat: React.FC = () => {
           className="w-full flex items-center justify-between px-6 py-4 border-b border-olive/20 bg-olive/10 hover:bg-olive/20 transition"
         >
           <span className="text-xl sm:text-2xl font-bold text-olive flex items-center gap-2">
-            <Sparkles className="text-gold" size={22} />
+            <Sparkles className="text-olive" size={22} />
             Sacred AI Chat
           </span>
 
-          {/* Animated Caret with Hover, Click, and Pulsing Glow */}
+          {/* Animated Caret */}
           <motion.div
             animate={{ rotate: isOpen ? 180 : 0 }}
             transition={{ duration: 0.3, ease: "easeInOut" }}
             className="cursor-pointer relative"
-            whileHover={{ y: -2, scale: 1.15 }}
-            whileTap={{ scale: 0.95 }}
           >
-            {/* Pulsing Glow when closed */}
-            {!isOpen && (
-              <motion.span
-                className="absolute inset-0 rounded-full"
-                style={{ boxShadow: "0 0 8px rgba(212,175,55,0.6)" }}
-                animate={{ scale: [1, 1.3, 1], opacity: [0.7, 0.3, 0.7] }}
-                transition={{
-                  repeat: Infinity,
-                  duration: 1.5,
-                  ease: "easeInOut",
-                }}
-              />
-            )}
             <ChevronDown className="text-olive relative z-10" size={20} />
           </motion.div>
         </button>
@@ -360,7 +339,7 @@ const AiChat: React.FC = () => {
               {(chip || truncatedNotes) && (
                 <div className="flex flex-wrap items-center gap-2 px-6 pt-4">
                   {chip && (
-                    <span className="inline-flex items-center rounded-full border border-gold/50 bg-gold/10 px-3 py-1 text-xs font-semibold text-olive">
+                    <span className="inline-flex items-center rounded-full border border-olive/40 bg-olive/10 px-3 py-1 text-xs font-semibold text-olive">
                       {chip}
                     </span>
                   )}
@@ -380,7 +359,7 @@ const AiChat: React.FC = () => {
                       type="button"
                       onClick={toggleHistory}
                       aria-expanded={historyOpen}
-                      className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-olive/30 bg-white/70 px-4 text-sm font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-olive/30 bg-parchment/70 px-4 text-sm font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
                     >
                       <History size={16} />
                       History
@@ -389,7 +368,7 @@ const AiChat: React.FC = () => {
                       type="button"
                       onClick={resetChat}
                       disabled={busy}
-                      className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-olive/30 bg-white/70 px-4 text-sm font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson disabled:opacity-50"
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-olive/30 bg-parchment/70 px-4 text-sm font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson disabled:opacity-50"
                     >
                       <Plus size={16} />
                       New chat
@@ -400,7 +379,7 @@ const AiChat: React.FC = () => {
                     <div
                       role="region"
                       aria-label="Conversation history"
-                      className="mt-3 max-h-56 overflow-y-auto rounded-xl border border-olive/20 bg-white/60"
+                      className="mt-3 max-h-56 overflow-y-auto rounded-xl border border-olive/20 bg-parchment/60"
                     >
                       {historyStatus === "loading" && historyItems === null ? (
                         <p className="px-4 py-3 text-sm text-taupe">Loading history…</p>
@@ -530,7 +509,7 @@ const AiChat: React.FC = () => {
                                   verse: pageContext.verse,
                                 })
                               }
-                              className="rounded-full border border-olive/30 bg-white/70 px-3 py-1 text-xs font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+                              className="rounded-full border border-olive/30 bg-parchment/70 px-3 py-1 text-xs font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
                             >
                               Explain {pageContext.book}{" "}
                               {pageContext.chapter}:{pageContext.verse}
@@ -545,7 +524,7 @@ const AiChat: React.FC = () => {
                                   verse: pageContext.verse,
                                 })
                               }
-                              className="rounded-full border border-olive/30 bg-white/70 px-3 py-1 text-xs font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+                              className="rounded-full border border-olive/30 bg-parchment/70 px-3 py-1 text-xs font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
                             >
                               Cross-references
                             </button>
@@ -560,7 +539,7 @@ const AiChat: React.FC = () => {
                               chapter: pageContext.chapter,
                             })
                           }
-                          className="rounded-full border border-olive/30 bg-white/70 px-3 py-1 text-xs font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+                          className="rounded-full border border-olive/30 bg-parchment/70 px-3 py-1 text-xs font-semibold text-olive hover:bg-olive/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
                         >
                           Summarize my notes on {pageContext.book}{" "}
                           {pageContext.chapter}
@@ -635,14 +614,14 @@ const AiChat: React.FC = () => {
               {/* Question Input */}
               <form
                 onSubmit={submit}
-                className="flex items-center gap-3 border-t border-olive/20 px-6 py-4 bg-linen/70"
+                className="flex items-center gap-3 border-t border-olive/20 px-6 py-4 bg-parchment/70"
               >
                 <input
                   type="text"
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   placeholder="e.g., What does the book of Romans talk about?"
-                  className="flex-grow p-3 rounded-full border border-olive/30 bg-white/70 shadow-inner focus:ring-2 focus:ring-gold text-sm sm:text-base min-w-0 break-words"
+                  className="flex-grow p-3 rounded-full border border-olive/30 bg-parchment/70 shadow-inner focus:ring-2 focus:ring-olive text-sm sm:text-base min-w-0 break-words"
                   disabled={busy}
                   aria-label="Ask a question about the Bible"
                 />

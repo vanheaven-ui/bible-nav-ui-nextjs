@@ -1,4 +1,6 @@
 // bibleApi.ts
+import { verseCountFor } from "./bookVerses";
+
 const VERSE_OF_THE_DAY_API_URL =
   "https://beta.ourmanna.com/api/v1/get?format=json&order=daily";
 const BIBLE_API_BASE_URL = "https://bible-api.com/";
@@ -205,23 +207,94 @@ export function isOldTestamentBook(name: string): boolean {
 }
 
 // ---------- Reference detection ----------
-// Matches "<book name> <chapter>[:<verse>]" for every canonical book, plus a
-// few common aliases. Multi-word books ("1 Corinthians", "Song of Solomon")
-// are handled because the alternation contains the full names.
+// Matches "<book name> <chapter>[:<verse>]" for every canonical book, common
+// aliases and common abbreviations ("Jn 3:16", "Ps 23", "1 Cor 13:4").
+// Multi-word books ("1 Corinthians", "Song of Solomon") are handled because
+// the alternation contains the full names; keys are sorted longest-first so
+// "Song of Solomon" wins over "Song".
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const BOOK_ALIASES = ["Psalm", "Psalms", "Song of Songs"];
+
+// Common English abbreviations → canonical BOOK_ORDER name. Keys are
+// lowercase; lookup strips periods so "1 Cor." works too.
+export const BOOK_ABBREVIATIONS: Record<string, string> = {
+  // Old Testament
+  gen: "Genesis", exo: "Exodus", exod: "Exodus", lev: "Leviticus",
+  num: "Numbers", deut: "Deuteronomy", jos: "Joshua", josh: "Joshua",
+  jdg: "Judges", judg: "Judges", rut: "Ruth",
+  "1sam": "1 Samuel", "1sa": "1 Samuel", "2sam": "2 Samuel", "2sa": "2 Samuel",
+  "1kgs": "1 Kings", "1ki": "1 Kings", "1kin": "1 Kings",
+  "2kgs": "2 Kings", "2ki": "2 Kings", "2kin": "2 Kings",
+  "1chr": "1 Chronicles", "1ch": "1 Chronicles",
+  "2chr": "2 Chronicles", "2ch": "2 Chronicles",
+  ezr: "Ezra", neh: "Nehemiah", est: "Esther", job: "Job",
+  ps: "Psalms", psa: "Psalms", pss: "Psalms",
+  prov: "Proverbs", pro: "Proverbs", ecc: "Ecclesiastes",
+  eccl: "Ecclesiastes", "song.sol": "Song of Solomon", sos: "Song of Solomon",
+  isa: "Isaiah", jer: "Jeremiah", lam: "Lamentations", ezek: "Ezekiel",
+  ezk: "Ezekiel", dan: "Daniel", hos: "Hosea", joel: "Joel",
+  amos: "Amos", obad: "Obadiah", jonah: "Jonah", mic: "Micah", nah: "Nahum",
+  hab: "Habakkuk", zeph: "Zephaniah", hag: "Haggai", zech: "Zechariah",
+  mal: "Malachi",
+  // New Testament
+  matt: "Matthew", mt: "Matthew", mat: "Matthew",
+  mark: "Mark", mk: "Mark", mrk: "Mark",
+  luke: "Luke", lk: "Luke", luk: "Luke",
+  john: "John", jn: "John", joh: "John", jhn: "John",
+  acts: "Acts", act: "Acts", rom: "Romans",
+  "1cor": "1 Corinthians", "1co": "1 Corinthians",
+  "2cor": "2 Corinthians", "2co": "2 Corinthians",
+  gal: "Galatians", eph: "Ephesians", phil: "Philippians", col: "Colossians",
+  "1thess": "1 Thessalonians", "1th": "1 Thessalonians",
+  "1ts": "1 Thessalonians", "2thess": "2 Thessalonians", "2th": "2 Thessalonians",
+  "2ts": "2 Thessalonians", "1tim": "1 Timothy", "1ti": "1 Timothy",
+  "1tm": "1 Timothy", "2tim": "2 Timothy", "2ti": "2 Timothy",
+  "2tm": "2 Timothy", titus: "Titus", tit: "Titus", phlm: "Philemon",
+  phm: "Philemon", heb: "Hebrews", jas: "James",
+  "1pet": "1 Peter", "1pe": "1 Peter", "1pt": "1 Peter",
+  "2pet": "2 Peter", "2pe": "2 Peter", "2pt": "2 Peter",
+  "1john": "1 John", "1jn": "1 John", "1jo": "1 John", "1j": "1 John",
+  "2john": "2 John", "2jn": "2 John", "2jo": "2 John", "2j": "2 John",
+  "3john": "3 John", "3jn": "3 John", "3jo": "3 John", "3j": "3 John",
+  jude: "Jude", jud: "Jude", rev: "Revelation", re: "Revelation",
+};
+
+// Extra aliases beyond BOOK_ABBREVIATIONS (kept for back-compat naming).
+const BOOK_NAME_ALIASES = ["Psalm", "Psalms", "Song of Songs"];
 // Aliases that bible-api.com won't resolve on its own → canonical name.
 const REFERENCE_ALIASES: Record<string, string> = {
   psalm: "Psalms",
   "song of songs": "Song of Solomon",
 };
-const REFERENCE_PATTERN = new RegExp(
-  `^(?:${[...BOOK_ORDER, ...BOOK_ALIASES].map(escapeRe).join("|")})\\s+\\d+(?::\\d+)?$`,
-  "i"
+
+// Unified lookup: every accepted book spelling (lowercase, no trailing
+// period) → canonical BOOK_ORDER name.
+const BOOK_NAME_LOOKUP = new Map<string, string>();
+for (const name of BOOK_ORDER) BOOK_NAME_LOOKUP.set(name.toLowerCase(), name);
+for (const alias of BOOK_NAME_ALIASES) {
+  const canonical = REFERENCE_ALIASES[alias.toLowerCase()];
+  BOOK_NAME_LOOKUP.set(alias.toLowerCase(), canonical ?? alias);
+}
+for (const [abbr, canonical] of Object.entries(BOOK_ABBREVIATIONS)) {
+  // Keys go through the same normalization as user input ("Song.sol" →
+  // "songsol") so lookups are consistent.
+  BOOK_NAME_LOOKUP.set(normalizeBookKey(abbr), canonical);
+}
+
+// Longest-first so multi-word names win over their prefixes.
+const BOOK_LOOKUP_KEYS = [...BOOK_NAME_LOOKUP.keys()].sort(
+  (a, b) => b.length - a.length
 );
 
+// "<book> <chapter>[:<verse>]" shape — used to decide reference vs keyword.
+const SHAPED_REFERENCE_PATTERN = new RegExp(
+  `^(?:${BOOK_LOOKUP_KEYS.map(escapeRe).join("|")})\\s+\\d+(?::\\d+)?$`,
+  "i"
+);
+// Lenient parse: captures the book text so we can explain *why* it failed.
+const LOOSE_REFERENCE_PATTERN = /^(.+?)\s+(\d+)(?::(\d+))?$/;
+
 export function isBibleReference(query: string): boolean {
-  return REFERENCE_PATTERN.test(query.trim());
+  return SHAPED_REFERENCE_PATTERN.test(query.trim());
 }
 
 // ---------- Reference parsing (for "Go to reference" search result) ----------
@@ -232,32 +305,195 @@ export interface ParsedReference {
   verse: number | null;
 }
 
-const REFERENCE_PARSE_PATTERN = new RegExp(
-  `^(${[...BOOK_ORDER, ...BOOK_ALIASES].map(escapeRe).join("|")})\\s+(\\d+)(?::(\\d+))?$`,
-  "i"
-);
+// Normalizes user-typed book text for lookup: lowercase, drop periods,
+// collapse spaces ("1 Cor." → "1 cor"). Space-stripped fallback in
+// lookupBook covers number-prefixed abbreviations ("1 Cor" → "1cor").
+function normalizeBookKey(raw: string): string {
+  return raw.trim().toLowerCase().replace(/\./g, "").replace(/\s+/g, " ");
+}
+
+function lookupBook(raw: string): string | undefined {
+  const key = normalizeBookKey(raw);
+  return (
+    BOOK_NAME_LOOKUP.get(key) ??
+    BOOK_NAME_LOOKUP.get(key.replace(/\s+/g, ""))
+  );
+}
 
 // Parses "<book> <chapter>[:<verse>]" into canonical book/chapter/verse.
-// Returns null for non-references and for chapters outside BOOK_CHAPTERS.
+// Accepts canonical names, aliases and abbreviations; verse bounds are
+// checked against the real per-chapter counts (BOOK_VERSE_COUNTS).
+// Returns null for non-references and for out-of-range chapters/verses.
 export function parseBibleReference(query: string): ParsedReference | null {
-  const match = REFERENCE_PARSE_PATTERN.exec(query.trim());
-  if (!match) return null;
+  const analysis = analyzeReference(query);
+  return analysis.status === "ok" ? analysis.ref : null;
+}
+
+// Why a reference-shaped query failed — powers the explanatory messages.
+export type ReferenceAnalysis =
+  | { status: "ok"; ref: ParsedReference }
+  | { status: "not-reference" }
+  | {
+      status: "unknown-book";
+      bookText: string;
+      suggestion: string | null;
+    }
+  | {
+      status: "bad-chapter";
+      book: string;
+      chapter: number;
+      maxChapter: number;
+    }
+  | {
+      status: "bad-verse";
+      book: string;
+      chapter: number;
+      verse: number;
+      maxVerse: number | null;
+    };
+
+// Damerau-Levenshtein distance (adjacent transpositions count as 1) —
+// catches "Mathew"→"Matthew" and "Genisis"→"Genesis" style typos.
+function editDistance(a: string, b: string): number {
+  const m = a.length;
+  const n = b.length;
+  const d: number[][] = Array.from({ length: m + 1 }, (_, i) => [
+    i,
+    ...Array<number>(n).fill(0),
+  ]);
+  for (let j = 0; j <= n; j++) d[0][j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(
+        d[i - 1][j] + 1,
+        d[i][j - 1] + 1,
+        d[i - 1][j - 1] + cost
+      );
+      if (
+        i > 1 &&
+        j > 1 &&
+        a[i - 1] === b[j - 2] &&
+        a[i - 2] === b[j - 1]
+      ) {
+        d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+      }
+    }
+  }
+  return d[m][n];
+}
+
+// Closest canonical book name for a misspelled/unknown book text.
+// Returns null when nothing is close enough to be a confident suggestion.
+export function suggestBookName(raw: string): string | null {
+  const key = normalizeBookKey(raw);
+  if (!key) return null;
+  let best: string | null = null;
+  let bestDist = Infinity;
+  for (const canonical of BOOK_ORDER) {
+    const dist = editDistance(key, canonical.toLowerCase());
+    // Tighter threshold for short inputs ("jn" shouldn't suggest "John").
+    const maxDist = key.length <= 3 ? 0 : key.length <= 6 ? 1 : 2;
+    if (dist <= maxDist && dist < bestDist) {
+      bestDist = dist;
+      best = canonical;
+    }
+  }
+  return best;
+}
+
+// Analyzes "<book> <chapter>[:<verse>]" queries: valid references, plain
+// keywords, or reference-shaped input with an explanation of what is wrong.
+export function analyzeReference(query: string): ReferenceAnalysis {
+  const trimmed = query.trim();
+  const match = LOOSE_REFERENCE_PATTERN.exec(trimmed);
+  if (!match) return { status: "not-reference" };
 
   const [, rawBook, rawChapter, rawVerse] = match;
-  const key = rawBook.toLowerCase();
-  const book =
-    BOOK_ORDER.find((b) => b.toLowerCase() === key) ??
-    REFERENCE_ALIASES[key];
-  if (!book) return null;
+  const book = lookupBook(rawBook);
+  if (!book) {
+    return {
+      status: "unknown-book",
+      bookText: rawBook,
+      suggestion: suggestBookName(rawBook),
+    };
+  }
 
   const chapter = Number(rawChapter);
-  const chapterCount = BOOK_CHAPTERS[book];
-  if (!chapterCount || chapter < 1 || chapter > chapterCount) return null;
+  const maxChapter = BOOK_CHAPTERS[book];
+  if (!maxChapter || chapter < 1 || chapter > maxChapter) {
+    return { status: "bad-chapter", book, chapter, maxChapter: maxChapter ?? 0 };
+  }
 
-  const verse = rawVerse === undefined ? null : Number(rawVerse);
-  if (verse !== null && (verse < 1 || verse > 200)) return null;
+  let verse: number | null = null;
+  if (rawVerse !== undefined) {
+    verse = Number(rawVerse);
+    const maxVerse = verseCountFor(book, chapter);
+    if (verse < 1 || (maxVerse !== null && verse > maxVerse)) {
+      return { status: "bad-verse", book, chapter, verse, maxVerse };
+    }
+    if (maxVerse === null && verse > 200) {
+      return { status: "bad-verse", book, chapter, verse, maxVerse: null };
+    }
+  }
 
-  return { book, chapter, verse };
+  return { status: "ok", ref: { book, chapter, verse } };
+}
+
+// What a search/jump field should do with the query.
+export type ScriptureQueryResolution =
+  | { type: "reference"; ref: ParsedReference; href: string; label: string }
+  | { type: "invalid"; message: string; suggestion: string | null }
+  | { type: "keyword" };
+
+// Single decision point shared by the navbar quick-jump and /search:
+// references (all 66 books + abbreviations) deep-link to the chapter,
+// invalid references explain themselves, everything else is a keyword search.
+export function resolveScriptureQuery(query: string): ScriptureQueryResolution {
+  const trimmed = query.trim();
+  if (!trimmed) return { type: "keyword" };
+
+  const analysis = analyzeReference(trimmed);
+  switch (analysis.status) {
+    case "ok": {
+      const { ref } = analysis;
+      return {
+        type: "reference",
+        ref,
+        href: buildChapterVerseHref(ref),
+        label: `${ref.book} ${ref.chapter}${ref.verse ? `:${ref.verse}` : ""}`,
+      };
+    }
+    case "unknown-book": {
+      // No confident suggestion → treat as keyword search, not an error.
+      if (!analysis.suggestion) return { type: "keyword" };
+      return {
+        type: "invalid",
+        message: `We couldn't find a book called "${analysis.bookText}". Did you mean ${analysis.suggestion}?`,
+        suggestion: analysis.suggestion,
+      };
+    }
+    case "bad-chapter":
+      return {
+        type: "invalid",
+        message: `${analysis.book} has ${analysis.maxChapter} chapter${
+          analysis.maxChapter === 1 ? "" : "s"
+        } — there is no chapter ${analysis.chapter}.`,
+        suggestion: null,
+      };
+    case "bad-verse":
+      return {
+        type: "invalid",
+        message: analysis.maxVerse
+          ? `${analysis.book} ${analysis.chapter} has ${analysis.maxVerse} verse${
+              analysis.maxVerse === 1 ? "" : "s"
+            } — there is no verse ${analysis.verse}.`
+          : `${analysis.book} ${analysis.chapter} has no verse ${analysis.verse}.`,
+        suggestion: null,
+      };
+    default:
+      return { type: "keyword" };
+  }
 }
 
 // Builds the chapter deep-link used across the app. Verse targets use the
@@ -275,8 +511,8 @@ export function buildChapterVerseHref(ref: {
 // markdown links to the app's chapter deep-links. Anything that doesn't
 // parse as a real reference is left as plain text.
 const LINKIFY_PATTERN = new RegExp(
-  `\\b(?:${[...BOOK_ORDER, ...BOOK_ALIASES].map(escapeRe).join("|")})\\s+\\d+:\\d+\\b`,
-  "g"
+  `\\b(?:${BOOK_LOOKUP_KEYS.map(escapeRe).join("|")})\\s+\\d+:\\d+\\b`,
+  "gi"
 );
 
 export function linkifyBibleReferences(text: string): string {
@@ -544,13 +780,28 @@ export async function searchBibleVerses(
 ): Promise<SearchResult[]> {
   const trimmed = query.trim();
 
-  // Detect reference (e.g., "John 3:16", "1 Corinthians 13:4", "Psalm 23")
-  const isReference = isBibleReference(trimmed);
-
-  if (isReference) {
-    const reference = REFERENCE_ALIASES[trimmed.toLowerCase()] ?? trimmed;
+  // Reference-shaped queries go to bible-api.com in canonical form
+  // ("Jn 3:16" → "John 3:16"). Invalid references return no results — the
+  // UI explains what is wrong instead of hitting the API.
+  const analysis = analyzeReference(trimmed);
+  // Known-book references that fail bounds, and near-miss book typos with a
+  // suggestion, get an explanatory message instead of API results. Anything
+  // else (including unknown book text with no close match) is a keyword
+  // search — e.g. "love 2024" must not be swallowed as a bad reference.
+  if (
+    analysis.status === "bad-chapter" ||
+    analysis.status === "bad-verse" ||
+    (analysis.status === "unknown-book" && analysis.suggestion)
+  ) {
+    return [];
+  }
+  if (analysis.status === "ok") {
+    const { ref } = analysis;
+    const canonical = `${ref.book} ${ref.chapter}${
+      ref.verse ? `:${ref.verse}` : ""
+    }`;
     const outcome = await fetchJsonOutcome<BibleApiSearchResponse>(
-      `${BIBLE_API_BASE_URL}${encodeURIComponent(reference)}?translation=${version}`,
+      `${BIBLE_API_BASE_URL}${encodeURIComponent(canonical)}?translation=${version}`,
       0 // no cache for search results
     );
     if (!outcome) throw new Error("Search request failed");

@@ -50,3 +50,6 @@ next-env.d.ts
 
 # lighthouse ci
 /.lighthouseci/
+
+# e2e isolated build dir (mocked upstream cache)
+/.next-e2e/

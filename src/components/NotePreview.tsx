@@ -11,7 +11,7 @@ const NotePreview: React.FC<{ note: Note }> = ({ note }) => {
     plainText.length > 50 ? plainText.substring(0, 50) + "..." : plainText;
 
   return (
-    <div className="flex items-start text-sm text-olive mt-2 p-2 bg-primrose rounded-lg border border-gold/30">
+    <div className="flex items-start text-sm text-olive mt-2 p-2 bg-parchment rounded-lg border border-olive/20">
       <FileText
         size={16}
         className="text-crimson flex-shrink-0 mt-0.5 mr-2"

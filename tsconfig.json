@@ -27,6 +27,7 @@
     "**/*.ts",
     "**/*.tsx",
     ".next/types/**/*.ts",
+    ".next-e2e/types/**/*.ts",
     "src/types/next-auth.d.ts"
   ],
   "exclude": ["node_modules"]

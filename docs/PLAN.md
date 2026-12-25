@@ -147,9 +147,39 @@ Goal: pages render on the server, are indexable, and load fast. Biggest portfoli
 - Fix Lighthouse findings from 5.3: `/search` meta description + `?q=` noindex, password-toggle accessible names, contrast (white-on-gold/camel → ink, crimson example links → wine), parchment-bg preload.
 - **Result**: `/search` gets title+description rendered directly in JSX — React floats them into `<head>` (Next streams metadata-API output into `<body>` on dynamic routes, which Lighthouse's head-only `meta-elements` gatherer ignores); `?q=` noindex via `src/middleware.ts` `X-Robots-Tag` (dynamic `generateMetadata` can't be used for the same reason). Password toggles on login/signup get `aria-label` ("Show/Hide password") + `aria-pressed`, icons `aria-hidden`. Contrast: `text-white`→`text-ink` on `bg-gold` Google buttons (login, signup) and `bg-camel` nav Login pill (desktop+mobile) + mobile menu tab; `/search` example links `text-crimson`→`text-wine` (hover `text-claret`). `<link rel="preload" as="image" fetchPriority="high">` for `parchment-bg.webp` in root layout (React floats to head). `lighthouserc.js`: `/search` moved back under the SEO error ≥0.95 matrix (only `/login` stays warn-exempt — robots.txt disallow is intentional). Scores after: `/search` SEO 0.91→1.00, a11y→1.00; `/login` a11y 0.90→1.00, SEO 0.63 unchanged (exempted). ✅
 
-### 5.4 `phase-5/docs-and-release` — this PR
+### Post-Phase-5 `fix/ui-layout-polish` — this PR
+- Fix 7 reported UI layout issues at 1280px/390px: empty band under floating header, hidden/low-contrast Back button, decorative heading underlines crossing text, desktop auth pill overflowing the header ribbon, truncated book names, floating AI button covering content/footer, dev-overlay "1 Issue" report.
+- **Result**: shared wrapper in `layout.tsx` now owns header clearance once (`pt-20 lg:pt-24`) plus `pb-20` FAB clearance; `BackButton` moved inside it (visible on every route incl. loading/error/404) with a fixed `h-11` row and `text-ink` for AA contrast. Pages dropped their compensating top padding (`py-16/py-12/py-20/pt-24` → `pt-8`–`pt-12`) and `min-h-screen` roots became `flex-1 min-h-0` so content fills exactly the space below the header — same fix applied to all loading/error/not-found states. Heading `after:` underlines got `after:top-full` (books ×2, book page h1). Desktop guest auth pill switched from stacked (`flex-col w-28`) to side-by-side (`flex-row gap-1 px-3`, buttons `px-3` not `w-full`) — measured 163×43px inside the 76px ribbon. Book name `truncate` → `break-words` + `text-center`. Chapter page scroll area sized to remaining height via `h-[calc(100dvh-…)]` matching wrapper chrome (17.25/17.75/18.75rem at base/sm/lg) — `docScrollable: 0`, verses scroll internally, sticky title intact; loading state mirrors it. AI FAB moved `bottom-8`→`bottom-20` (clears 64px footer, verified via `elementFromPoint` at scroll bottom); SearchExplorer back-to-top moved to `bottom-40` to stack above it. Dev overlay "1 Issue" = Auth.js `[auth][warn][debug-enabled]` dev-only warning — reported, not fixed (auth out of scope). Verified signed-out at both widths, all routes, top+bottom; signed-in views not verified (no credentials). ✅
+
+### 5.4 `phase-5/docs-and-release` — merged
 - README final pass (features = only what shipped), `docs/ARCHITECTURE.md`, update `.env.example`, changelog/release notes, portfolio cross-link.
 - **Done when**: a new contributor can go README → running app in < 15 min.
+
+---
+
+## UI overhaul program (post-5.4, direction B "Modern Lectionary")
+
+Baseline: `docs/perf-baseline/BASELINE.md` (Lighthouse 12.8.2, prod build, mobile+desktop, 2026-12-23).
+
+Ordered steps (one PR each, human merges):
+
+1. **Spacing** — chrome-height CSS vars replace hardcoded `calc(100dvh-…)` (`ChapterVersesClient.tsx`, loading states); `BackButton` stops consuming a full row; per-page `pt-*` removed; wrapper padding = header + one gap; `pb-20` right-sized to FAB.
+2. **Accessibility** — keyboard-operable verse cards/heart (`VerseCard.tsx`), labeled panel close, mobile-menu focus trap + Escape + `aria-expanded` (`Navbar.tsx`). Lighthouse a11y already 100 — these are manual-findings fixes.
+3. **Typography + reading mode** — serif via `next/font/google`, `leading-relaxed`/`max-w-prose` verse text, optional single-column reading view on chapter page.
+4. **Header/footer** — auto-hide header on scroll-down, drop ribbon rotation, quiet footer.
+5. **Reference jump** — "John 3:16" input in navbar + mobile menu; validated server-side against `BOOK_ORDER`/`BOOK_CHAPTERS`.
+6. **Themes** — semantic color tokens (~5 colors, 2 fonts), `prefers-color-scheme` + manual toggle (CSS vars, no new dep).
+7. **De-clutter** — remove gradients/blobs/emoji/scale-hovers; one icon set; spacing scale.
+
+Perf/SEO debts to fold in (from baseline):
+- LCP 3.8–4.7s, 69–84% render delay (font/hydration) — target <2.5s.
+- TBT up to 950ms mobile; ~35KiB unused JS on `/`; framer-motion + auth hydration everywhere.
+- CLS 0.247 on `/books/Genesis` desktop (budget 0.1) — investigate pill-grid reflow/font swap.
+- `/books/[bookName]` SEO 91 — missing meta description; add `generateMetadata`.
+- No `alternates.canonical` anywhere — decide and set.
+- Render-blocking CSS ~174–430ms; consider `experimental.optimizeCss` or splitting.
+
+Budgets per step: mobile Perf ≥90 (vs 67–78 baseline), LCP <2.5s, CLS <0.1, SEO/A11y/BP 100, no bundle regression >5%.
 
 ---
 

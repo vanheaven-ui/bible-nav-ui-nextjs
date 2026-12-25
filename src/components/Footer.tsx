@@ -1,19 +1,31 @@
 import React from "react";
+import Link from "next/link";
 
 const Footer: React.FC = () => {
   return (
-    <footer className="flex items-center justify-center w-full h-16 border-t mt-auto bg-white text-gray-600 shadow-inner">
-      <div className="flex items-center justify-center gap-2 text-sm">
+    <footer className="flex items-center justify-center w-full h-16 border-t border-olive/15 bg-parchment/70 text-taupe backdrop-blur-sm">
+      <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 px-4 text-center text-xs sm:text-sm">
+        <Link
+          href="/"
+          className="font-serif font-bold text-olive underline-offset-4 transition-colors hover:text-ink hover:underline"
+        >
+          Bible Nav
+        </Link>
+        <span aria-hidden="true" className="text-olive/40">
+          ·
+        </span>
         <a
           href="https://github.com/vanheaven-ui"
           target="_blank"
           rel="noopener noreferrer"
-          className="hover:text-blue-500 transition-colors"
+          className="underline-offset-4 transition-colors hover:text-ink hover:underline"
         >
           Built by vanheaven-ui
         </a>
-        <span className="text-gray-400">|</span> {/* A small separator */}
-        <span className="flex items-center justify-center gap-2">
+        <span aria-hidden="true" className="hidden text-olive/40 sm:inline">
+          ·
+        </span>
+        <span className="hidden sm:inline">
           Powered by Bible Nav API & Next.js
         </span>
       </div>

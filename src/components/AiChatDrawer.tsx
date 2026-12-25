@@ -46,7 +46,7 @@ const AIChatDrawer: React.FC = () => {
   return (
     <>
       {/* Floating Button with Tooltip */}
-      <div className="fixed bottom-8 right-8 z-50 group">
+      <div className="fixed bottom-20 right-8 z-50 group">
         <button
           onClick={toggle}
           className="flex items-center justify-center w-14 h-14 rounded-full bg-crimson text-white shadow-xl hover:bg-wine transition-all duration-300 transform hover:scale-110"
@@ -75,11 +75,11 @@ const AIChatDrawer: React.FC = () => {
             dragMomentum={true}
             className="fixed top-[var(--navbar-height,64px)] left-4 right-4 z-40 w-auto sm:left-auto sm:right-8 sm:w-full max-w-md md:max-w-lg lg:max-w-xl cursor-grab"
           >
-            <div className="relative bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl border border-olive/20 overflow-hidden max-h-[80vh] flex flex-col">
+            <div className="relative bg-parchment/95 backdrop-blur-sm rounded-2xl shadow-xl border border-olive/20 overflow-hidden max-h-[80vh] flex flex-col">
               {/* Header */}
               <div className="flex items-center justify-between p-4 border-b border-olive/20 cursor-grab">
                 <h3 className="text-xl font-bold text-olive flex items-center gap-2">
-                  <Sparkles className="text-gold" size={20} />
+                  <Sparkles className="text-olive" size={20} />
                   Sacred AI Chat
                 </h3>
                 <button

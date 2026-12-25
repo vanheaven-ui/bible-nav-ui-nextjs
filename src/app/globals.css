@@ -4,11 +4,28 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Chrome geometry — single source for header/footer clearance.
+   --header-h: fixed header height (mobile bar h-16; desktop ribbon mt-3+h-16
+   plus rotation overshoot). --header-gap: breathing room below it.
+   --chrome-bottom: bottom zone reserved for the fixed AI FAB (pb-20). */
+:root {
+  --header-h: 4rem;
+  --header-gap: 0.5rem;
+  --chrome-bottom: 5rem;
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --header-h: 5rem;
+    --header-gap: 0.75rem;
+  }
+}
+
 /* Global styles */
 html,
 body {
   font-family: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
-  @apply bg-gray-50 text-gray-900;
+  @apply bg-parchment text-ink;
   min-height: 100vh; /* Ensure body takes full viewport height */
 }
 
@@ -18,22 +35,22 @@ body {
 }
 
 .custom-scrollbar::-webkit-scrollbar-track {
-  background: rgba(217, 200, 160, 0.2); /* light parchment shade */
+  background: rgba(47, 93, 63, 0.08); /* faint accent tint */
   border-radius: 6px;
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(212, 175, 55, 0.5); /* golden highlight */
+  background: rgba(47, 93, 63, 0.5); /* deep-green accent */
   border-radius: 6px;
-  border: 3px solid rgba(249, 245, 231, 0.3); /* adds padding effect */
+  border: 3px solid rgba(250, 248, 244, 0.3); /* adds padding effect */
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(212, 175, 55, 0.8);
+  background: rgba(47, 93, 63, 0.8);
 }
 
 /* Firefox */
 .custom-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: rgba(212, 175, 55, 0.5) rgba(249, 245, 231, 0.3);
+  scrollbar-color: rgba(47, 93, 63, 0.5) rgba(250, 248, 244, 0.3);
 }

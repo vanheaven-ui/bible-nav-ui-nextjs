@@ -32,6 +32,9 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // e2e/run-server.mjs sets BIBLE_NAV_DIST_DIR=.next-e2e so the mocked
+  // upstream's ISR/fetch cache never lands in the dev/prod .next directory.
+  distDir: process.env.BIBLE_NAV_DIST_DIR || ".next",
   async headers() {
     return [
       {

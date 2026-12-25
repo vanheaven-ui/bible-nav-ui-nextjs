@@ -200,3 +200,80 @@ test.describe("guest smoke", () => {
     expect(userDataRequests).toEqual([]);
   });
 });
+
+test.describe("reference jump", () => {
+  // Only one variant is visible per viewport (the other nav is display:none),
+  // so getByRole("search") resolves to exactly one landmark.
+  test("desktop navbar jump navigates to the referenced passage", async ({
+    page,
+  }) => {
+    await page.goto("/books");
+
+    const form = page.getByRole("search");
+    await form.getByLabel("Go to Bible reference").fill("John 3:16");
+    await form.getByRole("button", { name: "Go" }).click();
+
+    await expect(page).toHaveURL(/\/books\/John\/3/);
+    await expect(
+      page.getByRole("heading", { name: "John 3" })
+    ).toBeVisible();
+  });
+
+  test("invalid reference shows an explanatory inline error and stays put", async ({
+    page,
+  }) => {
+    await page.goto("/books");
+
+    const form = page.getByRole("search");
+    await form.getByLabel("Go to Bible reference").fill("John 45");
+    await form.getByRole("button", { name: "Go" }).click();
+
+    await expect(form.getByRole("alert")).toContainText("21 chapters");
+    await expect(page).toHaveURL(/\/books$/);
+  });
+
+  test("abbreviated reference navigates to the chapter", async ({ page }) => {
+    await page.goto("/books");
+
+    const form = page.getByRole("search");
+    await form.getByLabel("Go to Bible reference").fill("Jn 3:16");
+    await form.getByRole("button", { name: "Go" }).click();
+
+    await expect(page).toHaveURL(/\/books\/John\/3/);
+    await expect(
+      page.getByRole("heading", { name: "John 3" })
+    ).toBeVisible();
+  });
+
+  test("keyword quick search goes to /search results", async ({ page }) => {
+    await page.goto("/books");
+
+    const form = page.getByRole("search");
+    await form.getByLabel("Go to Bible reference").fill("love");
+    await form.getByRole("button", { name: "Go" }).click();
+
+    await expect(page).toHaveURL(/\/search\?q=love/);
+  });
+
+  test("mobile menu jump navigates and closes the menu", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/books");
+
+    await page
+      .locator('button[aria-controls="mobile-nav-panel"]')
+      .click();
+
+    const form = page.getByRole("search");
+    await form.getByLabel("Go to Bible reference").fill("Genesis 1");
+    await form.getByRole("button", { name: "Go" }).click();
+
+    await expect(page).toHaveURL(/\/books\/Genesis\/1/);
+    await expect(
+      page.getByRole("heading", { name: "Genesis 1" })
+    ).toBeVisible();
+    // Menu closed on navigate.
+    await expect(
+      page.locator('button[aria-controls="mobile-nav-panel"]')
+    ).toHaveAttribute("aria-expanded", "false");
+  });
+});

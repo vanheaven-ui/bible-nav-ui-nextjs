@@ -15,21 +15,23 @@ export default function BackButton() {
 
   if (!showButton) return null;
 
+  // Absolute chip floating in the header gap: it overlays the wrapper's top
+  // padding (empty space) instead of consuming a layout row, and scrolls away
+  // with the page. Pages keep >= pt-10 so content always starts below it.
   return (
-    <div className="w-full flex justify-start mt-4 sm:mt-6 px-6 sm:px-10 z-30">
+    <div className="absolute left-4 top-[calc(var(--header-h)+0.25rem)] z-30 sm:left-6 lg:left-8">
       <button
         onClick={() => router.back()}
         className="
-          flex items-center gap-2 px-4 py-2
-          bg-gradient-to-r from-gold/40 via-crimson/30 to-olive/30
-          text-ivory font-semibold rounded-xl shadow-lg
-          backdrop-blur-md hover:scale-105 hover:shadow-2xl transition-transform duration-300
-          border border-gold/40
+          flex h-9 items-center gap-1.5 px-3
+          bg-parchment/90 text-olive text-sm font-semibold rounded-full shadow-sm
+          backdrop-blur-sm hover:bg-parchment transition-colors duration-200
+          border border-olive/30 hover:border-olive/60
         "
         title="Go Back"
       >
-        <ChevronLeft size={20} className="text-ivory" />
-        <span className="hidden sm:inline">Back</span>
+        <ChevronLeft size={18} className="text-ink" aria-hidden="true" />
+        Back
       </button>
     </div>
   );
