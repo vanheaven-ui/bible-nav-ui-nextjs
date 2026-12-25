@@ -1,4 +1,4 @@
-# Bible Nav
+# 📜 Bible Nav App
 
 A Bible reading and study app: browse every book, chapter, and verse; search by reference or keyword; save favorites and notes; get a daily verse; and study with an AI assistant. Guests can read everything — accounts unlock personalization.
 
