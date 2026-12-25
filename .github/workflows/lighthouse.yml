@@ -1,0 +1,53 @@
+name: Lighthouse
+
+on:
+  pull_request:
+    branches: [develop, main]
+
+jobs:
+  lighthouse:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install
+
+      - name: Generate Prisma client
+        run: pnpm exec prisma generate
+
+      - name: Build
+        run: pnpm build
+        env:
+          DATABASE_URL: postgresql://user:pass@localhost:5432/db
+          DIRECT_URL: postgresql://user:pass@localhost:5432/db
+          NEXTAUTH_SECRET: ci-placeholder-secret
+          AUTH_SECRET: ci-placeholder-secret
+          NEXTAUTH_URL: http://localhost:3000
+          GOOGLE_CLIENT_ID: ci-placeholder
+          GOOGLE_CLIENT_SECRET: ci-placeholder
+          GEMINI_API_KEY: ci-placeholder
+
+      # lhci autorun = collect (starts `pnpm start` itself with the same
+      # dummy env via lighthouserc.js) + assert budgets + filesystem upload.
+      - name: Lighthouse CI
+        run: pnpm lhci
+
+      - name: Write job summary
+        if: always()
+        run: node scripts/lhci-summary.mjs
+
+      - name: Upload Lighthouse reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-reports
+          path: .lighthouseci/
+          retention-days: 14

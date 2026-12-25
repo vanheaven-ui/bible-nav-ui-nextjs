@@ -6,9 +6,11 @@ import {
 } from "@/lib/bibleApi";
 import { useVerseStore } from "@/store/verseStore";
 
-const useVerse = () => {
-  const [verseData, setVerseData] = useState<VerseDetails | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
+const useVerse = (initialVerse?: VerseDetails | null) => {
+  const [verseData, setVerseData] = useState<VerseDetails | null>(
+    initialVerse ?? null
+  );
+  const [loading, setLoading] = useState<boolean>(!initialVerse);
   const [error, setError] = useState<string | null>(null);
   const { setLastUpdated, clearNewVerse } = useVerseStore();
 
@@ -19,19 +21,34 @@ const useVerse = () => {
   }, []);
 
   useEffect(() => {
+    // The server already rendered today's verse — no client fetch on first
+    // load. Record it as "seen" (same net effect as a successful first fetch)
+    // so the Navbar new-verse indicator keeps working.
+    if (fetchTrigger === 0 && initialVerse) {
+      clearNewVerse();
+      setLastUpdated(new Date().toISOString().split("T")[0]);
+      return;
+    }
+
     const controller = new AbortController();
 
     const getVerse = async () => {
       setLoading(true);
       setError(null);
 
-      console.log("Fetching Verse of the Day (Trigger:", fetchTrigger, ")");
 
       try {
-        const data: VerseOfTheDay | null = await fetchVerseOfTheDay();
+        const data: VerseOfTheDay | null = await fetchVerseOfTheDay(
+          controller.signal
+        );
+
+        // A superseded fetch (refresh/unmount) must not write state — the
+        // newer effect owns loading/error/verse now.
+        if (controller.signal.aborted) return;
 
         if (data?.verse?.details) {
           setVerseData(data.verse.details);
+          setError(null);
 
           if (fetchTrigger === 0) {
             const today = new Date().toISOString().split("T")[0];
@@ -49,14 +66,14 @@ const useVerse = () => {
           "name" in e &&
           (e as { name?: string }).name === "AbortError"
         ) {
-          console.log("Fetch aborted");
+          // fetch aborted on cleanup — expected, ignore
         } else {
           setVerseData(null);
           setError("An error occurred while fetching the verse.");
           console.error(e);
         }
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
 
@@ -69,7 +86,7 @@ const useVerse = () => {
     return () => {
       controller.abort();
     };
-  }, [setLastUpdated, clearNewVerse, fetchTrigger]);
+  }, [setLastUpdated, clearNewVerse, fetchTrigger, initialVerse]);
 
   return { verseData, loading, error, refreshVerse };
 };

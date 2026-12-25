@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcrypt";
-
-interface RegisterRequestBody {
-  username?: string;
-  email?: string;
-  password?: string;
-}
+import { clientIp, rateLimit } from "@/lib/rateLimit";
+import {
+  badRequest,
+  parseJsonBody,
+  signupSchema,
+  tooManyRequests,
+} from "@/lib/validation";
 
 interface RegisterResponse {
   user: {
@@ -17,15 +18,24 @@ interface RegisterResponse {
 }
 
 export async function POST(req: Request) {
-  try {
-    const body: RegisterRequestBody = await req.json();
-    const { username, email, password } = body;
+  const limit = rateLimit(`signup:${clientIp(req)}`);
+  if (!limit.ok) {
+    return tooManyRequests(limit.retryAfterSeconds ?? 60);
+  }
 
-    if (!email || !password) {
-      return NextResponse.json(
-        { error: "Email & password required" },
-        { status: 400 }
+  try {
+    const body = await parseJsonBody(req);
+    const parsed = signupSchema.safeParse(body);
+    if (!parsed.success) {
+      return badRequest(
+        body === null ? "Invalid JSON body" : (parsed.error.issues[0]?.message ?? "Invalid request body")
       );
+    }
+    const { username, email, password } = parsed.data;
+
+    // Keep the app's existing password policy on top of the schema minimum.
+    if (!/[a-zA-Z]/.test(password) || !/[0-9]/.test(password)) {
+      return badRequest("Password must contain at least one letter and one number");
     }
 
     const existingUser = await prisma.user.findUnique({ where: { email } });

@@ -3,14 +3,6 @@
 import { useEffect } from "react";
 import { useSession } from "next-auth/react";
 import { useAuthStore } from "@/store/authStore";
-import type { Session } from "next-auth";
-
-interface AuthUser {
-  id: number;
-  username: string;
-  email: string;
-  created_at?: string;
-}
 
 const AuthSync = () => {
   const { data: session } = useSession();
@@ -18,22 +10,14 @@ const AuthSync = () => {
 
   useEffect(() => {
     if (session?.user) {
-      // Type session.user properly
-      const user: AuthUser = {
-        id: session.user.id ? Number(session.user.id) : 0,
-        username:
-          session.user.name ||
-          (session.user as { username?: string }).username ||
-          "",
+      const user = {
+        id: session.user.id || "",
+        username: session.user.name || "",
         email: session.user.email || "",
-        created_at: (session.user as { created_at?: string }).created_at,
+        image: session.user.image || undefined,
       };
 
-      // Access token (if available)
-      const token =
-        (session as Session & { accessToken?: string })?.accessToken || "";
-
-      setAuth(token, user);
+      setAuth("", user);
     }
   }, [session, setAuth]);
 

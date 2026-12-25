@@ -1,5 +1,3 @@
-import { Session } from "next-auth";
-
 // -------------------- Interfaces --------------------
 
 export interface User {
@@ -14,11 +12,6 @@ export interface User {
   updatedAt: Date;
 }
 
-export interface AuthResponse {
-  token: string;
-  user: User;
-}
-
 export interface SignupResponse {
   user: User;
 }
@@ -28,7 +21,7 @@ export interface ErrorResponse {
 }
 
 export interface FavoriteVerse {
-  id: number;
+  id: string;
   userId?: string;
   book: string;
   chapter: number;
@@ -38,7 +31,7 @@ export interface FavoriteVerse {
 }
 
 export interface Note {
-  id: number;
+  id: string;
   userId: string;
   book: string;
   chapter: number;
@@ -89,12 +82,16 @@ export async function makeLocalApiRequest<T>(
   const text = await response.text();
 
   if (!response.ok) {
+    let message = `API Error: ${response.status}`;
     try {
       const errorData: { error?: string } = JSON.parse(text);
-      throw new Error(errorData.error || `API Error: ${response.status}`);
+      if (errorData.error) message = errorData.error;
     } catch {
-      throw new Error(text || `API Error: ${response.status}`);
+      if (text) message = text;
     }
+    const err = new Error(message) as Error & { status?: number };
+    err.status = response.status;
+    throw err;
   }
 
   try {
@@ -106,16 +103,6 @@ export async function makeLocalApiRequest<T>(
 }
 
 // -------------------- Auth --------------------
-
-export async function loginUser(
-  email: string,
-  password: string
-): Promise<AuthResponse> {
-  return makeLocalApiRequest<AuthResponse>("/api/auth", "POST", {
-    email,
-    password,
-  });
-}
 
 export async function signupUser(
   username: string,
@@ -131,10 +118,16 @@ export async function signupUser(
 
 // -------------------- Favorites --------------------
 
-export async function getFavoriteVerses(): Promise<{
-  verses: FavoriteVerse[];
-}> {
-  return makeLocalApiRequest<{ verses: FavoriteVerse[] }>("/api/favorites");
+export async function getFavoriteVerses(filters?: {
+  book?: string;
+  chapter?: number;
+}): Promise<{ verses: FavoriteVerse[] }> {
+  const query = new URLSearchParams();
+  if (filters?.book) query.append("book", filters.book);
+  if (filters?.chapter !== undefined)
+    query.append("chapter", filters.chapter.toString());
+  const endpoint = `/api/favorites${query.toString() ? `?${query.toString()}` : ""}`;
+  return makeLocalApiRequest<{ verses: FavoriteVerse[] }>(endpoint);
 }
 
 export async function addFavoriteVerse(
@@ -148,7 +141,7 @@ export async function addFavoriteVerse(
 }
 
 export async function deleteFavoriteVerse(
-  verseId: number
+  verseId: string
 ): Promise<{ message: string }> {
   return makeLocalApiRequest<{ message: string }>(
     `/api/favorites/${verseId}`,
@@ -184,15 +177,11 @@ export async function addNote(
   return makeLocalApiRequest<Note>("/api/notes", "POST", noteDetails);
 }
 
-export async function deleteNote(noteId: number): Promise<{ message: string }> {
+export async function deleteNote(noteId: string): Promise<{ message: string }> {
   return makeLocalApiRequest<{ message: string }>(
     `/api/notes/${noteId}`,
     "DELETE"
   );
 }
 
-// -------------------- AI --------------------
 
-export async function askAI(prompt: string): Promise<{ answer: string }> {
-  return makeLocalApiRequest<{ answer: string }>("/api/ai", "POST", { prompt });
-}
