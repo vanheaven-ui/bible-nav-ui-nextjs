@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  analyzeReference,
   buildChapterVerseHref,
   fetchBibleBooks,
   fetchBibleChapter,
@@ -9,6 +10,7 @@ import {
   isOldTestamentBook,
   linkifyBibleReferences,
   parseBibleReference,
+  resolveScriptureQuery,
   searchBibleVerses,
   VERSE_OF_DAY_FALLBACK,
   verseOfDayFallback,
@@ -550,4 +552,156 @@ describe("linkifyBibleReferences", () => {
       "John 99:1 and not a ref 3:16"
     );
   });
+});
+
+describe("abbreviated references", () => {
+  it.each([
+    ["Jn 3:16", "John", 3, 16],
+    ["Ps 23", "Psalms", 23, null],
+    ["1 Cor 13:4", "1 Corinthians", 13, 4],
+    ["Gen 1:1", "Genesis", 1, 1],
+    ["Rev 22:21", "Revelation", 22, 21],
+    ["Mt 5:3", "Matthew", 5, 3],
+    ["Mat 5:3", "Matthew", 5, 3],
+    ["Mrk 1:1", "Mark", 1, 1],
+    ["Luk 1:1", "Luke", 1, 1],
+    ["Jhn 3:16", "John", 3, 16],
+    ["Song.sol 2:1", "Song of Solomon", 2, 1],
+  ])("parses %s", (query, book, chapter, verse) => {
+    expect(parseBibleReference(query)).toEqual({ book, chapter, verse });
+  });
+
+  it("accepts periods in abbreviations", () => {
+    expect(parseBibleReference("1 Cor. 13:4")).toEqual({
+      book: "1 Corinthians",
+      chapter: 13,
+      verse: 4,
+    });
+  });
+});
+
+describe("analyzeReference", () => {
+  it("reports bad chapters with the real chapter count", () => {
+    expect(analyzeReference("John 45")).toEqual({
+      status: "bad-chapter",
+      book: "John",
+      chapter: 45,
+      maxChapter: 21,
+    });
+    expect(analyzeReference("Jude 2")).toEqual({
+      status: "bad-chapter",
+      book: "Jude",
+      chapter: 2,
+      maxChapter: 1,
+    });
+  });
+
+  it("reports bad verses with the real per-chapter count", () => {
+    expect(analyzeReference("John 3:99")).toEqual({
+      status: "bad-verse",
+      book: "John",
+      chapter: 3,
+      verse: 99,
+      maxVerse: 36,
+    });
+    // Psalms 119 is the longest chapter in the Bible.
+    expect(analyzeReference("Ps 119:177")).toMatchObject({
+      status: "bad-verse",
+      maxVerse: 176,
+    });
+    expect(analyzeReference("Ps 119:176")).toMatchObject({ status: "ok" });
+  });
+
+  it("suggests corrections for misspelled books", () => {
+    const result = analyzeReference("Mathew 3:16");
+    expect(result).toMatchObject({
+      status: "unknown-book",
+      suggestion: "Matthew",
+    });
+    expect(analyzeReference("Genisis 1:1")).toMatchObject({
+      status: "unknown-book",
+      suggestion: "Genesis",
+    });
+  });
+
+  it("does not suggest for unrelated text", () => {
+    expect(analyzeReference("love 2024")).toMatchObject({
+      status: "unknown-book",
+      suggestion: null,
+    });
+  });
+
+  it("treats plain keywords as not-reference", () => {
+    expect(analyzeReference("love your neighbor")).toEqual({
+      status: "not-reference",
+    });
+    expect(analyzeReference("John")).toEqual({ status: "not-reference" });
+  });
+});
+
+describe("resolveScriptureQuery", () => {
+  it("resolves abbreviations to chapter deep-links with verse hash", () => {
+    expect(resolveScriptureQuery("Jn 3:16")).toEqual({
+      type: "reference",
+      ref: { book: "John", chapter: 3, verse: 16 },
+      href: "/books/John/3#verse-16",
+      label: "John 3:16",
+    });
+    expect(resolveScriptureQuery("Ps 23")).toMatchObject({
+      type: "reference",
+      href: "/books/Psalms/23",
+      label: "Psalms 23",
+    });
+  });
+
+  it("explains invalid chapters and verses", () => {
+    expect(resolveScriptureQuery("John 45")).toMatchObject({
+      type: "invalid",
+      message: expect.stringContaining("21 chapters"),
+    });
+    expect(resolveScriptureQuery("John 3:99")).toMatchObject({
+      type: "invalid",
+      message: expect.stringContaining("36 verses"),
+    });
+    expect(resolveScriptureQuery("Mathew 3:16")).toMatchObject({
+      type: "invalid",
+      message: expect.stringContaining("Matthew"),
+    });
+  });
+
+  it("sends keywords and unrecognized book text to search", () => {
+    expect(resolveScriptureQuery("love")).toEqual({ type: "keyword" });
+    expect(resolveScriptureQuery("love 2024")).toEqual({ type: "keyword" });
+    expect(resolveScriptureQuery("  ")).toEqual({ type: "keyword" });
+  });
+});
+
+describe("searchBibleVerses reference routing", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("canonicalizes abbreviations before calling bible-api.com", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      status: 200,
+      json: async () => ({ verses: [] }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await searchBibleVerses("Jn 3:16");
+
+    const calledUrl = fetchMock.mock.calls[0][0] as string;
+    expect(calledUrl).toContain(encodeURIComponent("John 3:16"));
+    expect(calledUrl).not.toContain("Jn");
+  });
+
+  it.each(["John 45", "John 3:99", "Mathew 3:16"])(
+    "returns [] without fetching for invalid reference %s",
+    async (query) => {
+      const fetchMock = vi.fn();
+      vi.stubGlobal("fetch", fetchMock);
+      await expect(searchBibleVerses(query)).resolves.toEqual([]);
+      expect(fetchMock).not.toHaveBeenCalled();
+    }
+  );
 });

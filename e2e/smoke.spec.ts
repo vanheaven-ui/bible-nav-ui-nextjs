@@ -219,17 +219,40 @@ test.describe("reference jump", () => {
     ).toBeVisible();
   });
 
-  test("invalid reference shows an inline error and stays put", async ({
+  test("invalid reference shows an explanatory inline error and stays put", async ({
     page,
   }) => {
     await page.goto("/books");
 
     const form = page.getByRole("search");
-    await form.getByLabel("Go to Bible reference").fill("hello world");
+    await form.getByLabel("Go to Bible reference").fill("John 45");
     await form.getByRole("button", { name: "Go" }).click();
 
-    await expect(form.getByRole("alert")).toContainText("John 3:16");
+    await expect(form.getByRole("alert")).toContainText("21 chapters");
     await expect(page).toHaveURL(/\/books$/);
+  });
+
+  test("abbreviated reference navigates to the chapter", async ({ page }) => {
+    await page.goto("/books");
+
+    const form = page.getByRole("search");
+    await form.getByLabel("Go to Bible reference").fill("Jn 3:16");
+    await form.getByRole("button", { name: "Go" }).click();
+
+    await expect(page).toHaveURL(/\/books\/John\/3/);
+    await expect(
+      page.getByRole("heading", { name: "John 3" })
+    ).toBeVisible();
+  });
+
+  test("keyword quick search goes to /search results", async ({ page }) => {
+    await page.goto("/books");
+
+    const form = page.getByRole("search");
+    await form.getByLabel("Go to Bible reference").fill("love");
+    await form.getByRole("button", { name: "Go" }).click();
+
+    await expect(page).toHaveURL(/\/search\?q=love/);
   });
 
   test("mobile menu jump navigates and closes the menu", async ({ page }) => {

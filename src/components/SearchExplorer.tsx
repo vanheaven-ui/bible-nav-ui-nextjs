@@ -2,13 +2,14 @@
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import Link from "next/link";
-import { searchBibleVerses, SearchResult, parseBibleReference, buildChapterVerseHref } from "@/lib/bibleApi";
+import { searchBibleVerses, SearchResult, resolveScriptureQuery, buildChapterVerseHref } from "@/lib/bibleApi";
+import { usePathname } from "next/navigation";
 import {
   addRecentSearch,
   clearRecentSearches,
   getRecentSearches,
 } from "@/lib/recentSearches";
-import { Loader2, Search, Compass, ArrowUp, ArrowRight } from "lucide-react";
+import { Loader2, Search, Compass, ArrowUp, ArrowRight, X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { SEARCH_DEBOUNCE_MS, SCROLL_OFFSET_PX } from "@/lib/constants";
 
@@ -58,17 +59,49 @@ const SearchExplorer: React.FC<SearchExplorerProps> = ({
   const isFirstRun = useRef(true);
 
   const trimmedQuery = query.trim();
+  const pathname = usePathname();
 
-  // "Go to reference" card: valid book+chapter references get a direct
-  // deep-link alongside whatever the keyword/reference search returns.
-  const goTo = useMemo(
-    () => (trimmedQuery ? parseBibleReference(trimmedQuery) : null),
+  // Shared with the navbar quick-jump: references (all 66 books +
+  // abbreviations) get a deep-link card; invalid references explain why;
+  // everything else is a keyword search.
+  const resolution = useMemo(
+    () => (trimmedQuery ? resolveScriptureQuery(trimmedQuery) : null),
     [trimmedQuery]
   );
-  const goToHref = goTo ? buildChapterVerseHref(goTo) : null;
-  const goToLabel = goTo
-    ? `${goTo.book} ${goTo.chapter}${goTo.verse ? `:${goTo.verse}` : ""}`
-    : null;
+  const goToHref =
+    resolution?.type === "reference" ? resolution.href : null;
+  const goToLabel =
+    resolution?.type === "reference" ? resolution.label : null;
+
+  // Dismissible explanation for invalid references. Hidden again as soon as
+  // the query changes (edit/Escape), on outside click, or on page change.
+  const [dismissedFor, setDismissedFor] = useState<string | null>(null);
+  const invalidMessage =
+    resolution?.type === "invalid" && dismissedFor !== trimmedQuery
+      ? resolution.message
+      : null;
+
+  useEffect(() => {
+    setDismissedFor(null);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!invalidMessage) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("[data-ref-message]")) return;
+      setDismissedFor(trimmedQuery);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDismissedFor(trimmedQuery);
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [invalidMessage, trimmedQuery]);
 
   // Recent searches live in localStorage — load after mount to avoid
   // hydration mismatch (storage is empty during SSR).
@@ -310,6 +343,24 @@ const SearchExplorer: React.FC<SearchExplorerProps> = ({
                 →
               </span>
             </Link>
+          </div>
+        )}
+
+        {/* Explanation for invalid references (bad chapter/verse, book typo) */}
+        {invalidMessage && (
+          <div
+            data-ref-message
+            role="status"
+            className="mt-6 max-w-3xl mx-auto flex items-start justify-between gap-3 rounded-xl border border-olive/30 bg-parchment/80 px-4 py-3 shadow-sm"
+          >
+            <p className="text-sm text-olive">{invalidMessage}</p>
+            <button
+              onClick={() => setDismissedFor(trimmedQuery)}
+              aria-label="Dismiss message"
+              className="shrink-0 rounded p-1 text-olive hover:text-crimson focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
           </div>
         )}
 

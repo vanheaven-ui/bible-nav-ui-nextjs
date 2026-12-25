@@ -26,10 +26,23 @@ Scroll area was `h-screen` starting below the header → double scrollbar. Now s
 - Back button visible below header on every route (top ≈113px desktop / ≈91px mobile vs header bottom 76/64).
 - `pnpm lint` 0 errors · `pnpm typecheck` · `pnpm test` 220/220 · `pnpm test:e2e` 7/7 · `pnpm build` clean — chapter route still `●` (SSG/ISR).
 
+## Round 2 — data integrity, scrolling, and unified reference search
+
+5. **Mock data in dev** — root cause: e2e built into the shared `.next` dir, so the mock upstream's ISR/fetch cache entries were served by a later `pnpm dev`. Fix: e2e now builds into an isolated `distDir` (`.next-e2e` via `BIBLE_NAV_DIST_DIR` in `next.config.ts` + `e2e/run-server.mjs`); `.gitignore`, `eslint.config.mjs`, `tsconfig.json` updated for the new dir. Verified: real dev run shows real KJV text, zero "Mock verse" strings.
+6. **Verse counts** — chapter grid counts come from `chapter_verses` in the books payload; the mock returned `{}` which suppressed them (code was intact). Hardened `fetchBibleBooks` in `books/[bookName]/page.tsx` with a fallback to the static `src/lib/bookVerses.ts` table so counts render even if the API payload lacks them. Verified: `/books/John` shows "151 verses", "225 verses", … per chapter.
+7. **Single scrollbar + footer gap** — the chapter page had re-gained an inner `overflow-y-auto` scroll container sized to `calc(100dvh − chrome)`. Reverted to one document scroll: removed the inner scroller and `scrollContainerRef`; `ReadingProgress` now tracks window scroll; verse rows got `id="verse-N"` for deep links. Verified at 1280px: `documentElement` scrolls, zero inner scroll containers, footer fully visible at scroll bottom.
+8. **Unified search/reference logic** — `resolveScriptureQuery`/`analyzeReference` in `bibleApi.ts` is now the single decision point for both the navbar `ReferenceJump` and `/search` (`SearchExplorer`): valid references (all 66 books + abbreviations, incl. added `mat`/`mrk`/`luk`/`jhn`) deep-link to `/books/<book>/<chapter>#verse-N`; keywords go to `/search?q=`; invalid input shows an explanatory message ("John has 21 chapters — there is no chapter 99.", "Did you mean Matthew?" for "Mathew 3:16") that dismisses on edit, Escape, outside click, or page change. Verified live: `Jn 3:16`/`Jhn 3:16`/`Mat 5:3` → chapter + verse highlight; `faith` → `/search`; `John 99`, `John 3:99`, `Mathew 3:16` → explanations.
+
+## Round-2 verified
+
+- Playwright against `pnpm dev` with real upstream data: no mock text, 36 verses on John 3, verse counts on book page, single document scrollbar, footer visible at bottom, all search behaviors above.
+- `pnpm lint` 0 errors (5 pre-existing warnings) · `pnpm typecheck` · `pnpm test` 244/244 · `pnpm test:e2e` 18/18 · `pnpm build` clean — chapter route still `●` (SSG).
+
 ## Manual verification needed
 
 - **Signed-in views** — no credentials available; auth pill becomes a single Logout button (same row layout). Please eyeball `/favorites` and the nav while signed in.
 - Dev overlay "1 Issue" is expected in `pnpm dev` (Auth.js debug warning).
+- Chapter page verse highlight on `#verse-N` deep links verified visually at 1280px; worth an eyeball at 390px.
 
 ## Other issues noticed (not fixed)
 
@@ -39,8 +52,8 @@ Scroll area was `h-screen` starting below the header → double scrollbar. Now s
 ## Ship kit
 
 ```
-git add -- src/app/layout.tsx src/app/page.tsx src/app/not-found.tsx src/app/search/page.tsx src/app/favorites/page.tsx "src/app/books/page.tsx" "src/app/books/[bookName]/page.tsx" "src/app/books/[bookName]/loading.tsx" "src/app/books/[bookName]/error.tsx" "src/app/books/loading.tsx" "src/app/books/error.tsx" "src/app/books/[bookName]/[chapterNumber]/loading.tsx" "src/app/books/[bookName]/[chapterNumber]/error.tsx" src/app/login/page.tsx src/app/signup/page.tsx src/components/BackButton.tsx src/components/Navbar.tsx src/components/ChapterVersesClient.tsx src/components/AiChatDrawer.tsx src/components/SearchExplorer.tsx docs/PLAN.md docs/pr-drafts/fix-ui-layout-polish.md
-git commit -m "fix(ui): layout polish — header gap, back button, heading underlines, auth pill, FAB clearance"
+git add -- .gitignore eslint.config.mjs next.config.ts tsconfig.json e2e/run-server.mjs e2e/smoke.spec.ts "src/app/books/[bookName]/page.tsx" "src/app/books/[bookName]/[chapterNumber]/loading.tsx" src/components/ChapterVersesClient.tsx src/components/ReadingProgress.tsx src/components/ReferenceJump.tsx src/components/SearchExplorer.tsx src/lib/bibleApi.ts src/lib/bibleApi.test.ts src/lib/bookVerses.ts docs/pr-drafts/fix-ui-layout-polish.md
+git commit -m "fix(ui): mock-data isolation, verse counts, single-scroll chapter, unified reference search"
 git push -u origin fix/ui-layout-polish
 ```
 

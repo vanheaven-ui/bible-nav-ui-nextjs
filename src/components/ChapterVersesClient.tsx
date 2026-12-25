@@ -134,7 +134,6 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
   const highlightTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const userDataRequest = useRef(0);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
-  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   // In-flight favorite toggles per verse — blocks double-clicks without
   // changing callback identity (keeps VerseCard memoization intact).
   const favoritePending = useRef(new Set<number>());
@@ -527,28 +526,25 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
       </div>
     ) : null;
 
-  // Height = viewport minus layout chrome: fixed header (--header-h +
-  // --header-gap), bottom FAB zone (--chrome-bottom) and footer (h-16), so
-  // the verse list scrolls internally with no double scrollbar. Values come
-  // from globals.css so spacing changes can't desync this calc.
+  // The verse list flows with the document — one window scrollbar, no
+  // nested scroll area. Header/footer/FAB clearance comes from the layout
+  // wrapper's CSS vars (--header-h/--header-gap/--chrome-bottom).
   return (
-    <div className="relative flex h-[calc(100dvh-var(--header-h)-var(--header-gap)-var(--chrome-bottom)-4rem)] shrink-0 text-taupe">
+    <div className="relative flex min-h-0 flex-1 text-taupe">
       <div
         className="absolute inset-0 -z-20 bg-cover bg-center"
         style={{ backgroundImage: "url('/images/parchment-bg.webp')" }}
       />
       <div className="absolute inset-0 -z-10 bg-parchment/85" />
 
-      <ReadingProgress scrollRef={scrollContainerRef} />
-      <div className="flex h-full w-full min-h-0">
-        {/* Left: Verse cards */}
-        <div
-          ref={scrollContainerRef}
-          className="flex-1 min-h-0 overflow-y-auto"
-        >
+      <ReadingProgress />
+      <div className="flex w-full">
+        {/* Left: Verse cards — flows with the page so there is a single
+            window scrollbar (no nested scroll area). */}
+        <div className="flex-1">
           {/* pt-10 keeps the heading below the floating BackButton chip
               (which ends ~40px under the header). */}
-          <div className="sticky top-0 z-10 bg-parchment/95 px-6 pb-6 pt-10 border-b border-olive/20">
+          <div className="sticky top-[calc(var(--header-h)+var(--header-gap))] z-10 bg-parchment/95 px-6 pb-6 pt-10 border-b border-olive/20">
             <div className="flex items-start justify-between gap-4">
               <h1
                 ref={headingRef}
@@ -609,7 +605,7 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
             )}
           </div>
 
-          <div className="p-6 pb-24">
+          <div className="p-6">
             <div className="mb-4">
               <ChapterNav prev={prevChapter} next={nextChapter} />
             </div>
@@ -626,6 +622,7 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
                   return (
                     <button
                       key={verse.verse_number}
+                      id={`verse-${verse.verse_number}`}
                       type="button"
                       onClick={() => openVersePanel(verse)}
                       aria-label={`Open ${bookName} ${chapterNumber}:${verse.verse_number}${
@@ -729,7 +726,7 @@ const ChapterVersesClient: React.FC<ChapterVersesClientProps> = ({
               animate={{ x: 0 }}
               exit={{ x: "100%" }}
               transition={{ type: "tween", duration: 0.3 }}
-              className="hidden sm:flex w-1/2 bg-parchment/95 border-l border-olive/20 shadow-xl flex-col self-stretch sticky top-0 overflow-y-auto"
+              className="hidden sm:flex w-1/2 bg-parchment/95 border-l border-olive/20 shadow-xl flex-col sticky top-[calc(var(--header-h)+var(--header-gap))] self-start max-h-[calc(100dvh-var(--header-h)-var(--header-gap)-var(--chrome-bottom))] overflow-y-auto"
               role="dialog"
               aria-label={`${bookName} ${chapterNumber}:${selectedVerse.verse_number} — verse notes`}
             >

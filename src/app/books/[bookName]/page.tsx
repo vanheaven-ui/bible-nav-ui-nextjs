@@ -28,7 +28,9 @@ const BookChaptersPage = async ({ params }: Props) => {
   if (!isKnownBook || !chapterCount) notFound();
 
   // Verse-per-chapter counts are cosmetic; fall back gracefully if the API is down.
-  const meta = (await fetchBibleBooks()).find((b) => b.name === book);
+  const meta = (await fetchBibleBooks().catch(() => [])).find(
+    (b) => b.name === book
+  );
   const chapters = Array.from({ length: chapterCount }, (_, i) => i + 1);
   const verseCounts = meta?.chapter_verses;
 
